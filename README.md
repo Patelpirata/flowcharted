@@ -1,12 +1,8 @@
 # Flowcharted
 
-A simple flow chart editor that runs in one container and keeps your charts on your own machine. No accounts, no cloud, no outside connections.
+A simple flow chart editor that runs in one container and keeps your charts in your own filesystem. No accounts, no cloud, no outside connections. Simple. 
 
 ![A flow chart open in Flowcharted, with tabs along the top and the toolbox at the right](docs/screenshot.png)
-
-## Why I made it
-
-I made Flowcharted to provide a simple, open source alternative that runs completely locally and isn't tied to an account.
 
 ## Features
 
@@ -23,7 +19,7 @@ I made Flowcharted to provide a simple, open source alternative that runs comple
 
 ## Install
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
+You will need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
 
 1. Download Flowcharted.
 
@@ -70,6 +66,10 @@ Lee,Analyst,Sam
 ```
 
 The first row must hold the column names. `Title` or `Department` also works for Detail, and `Manager` or `Reports to` for Parent. If two rows share a name, add an `ID` column and use the IDs under Parent.
+
+## Use of AI-Assisted Development
+
+Flowcharted is developed with AI. Drafts of code, basic testing, and documentation have been produced and iterated with AI support, then reviewed, tested, and adjusted by the maintainer. Just like with any software - review it yourself, test it yourself, and submit any issues you find (If you want). Feel free to fork, use, modify how you see fit. 
 
 ## Contributing
 
