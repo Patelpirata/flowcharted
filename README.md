@@ -1,6 +1,6 @@
 # Flowcharted
 
-A simple flow chart editor that runs in one container and keeps your charts in your own filesystem. No accounts, no cloud, no outside connections. Simple. 
+A simple flow chart editor that runs in one container, or as an app on your computer, and keeps your charts in your own filesystem. No accounts, no cloud, no outside connections. Simple. 
 
 ![A flow chart open in Flowcharted, with tabs along the top and the toolbox at the right](docs/screenshot.png)
 
@@ -18,6 +18,10 @@ A simple flow chart editor that runs in one container and keeps your charts in y
 - **Your preferences:** snap to grid, light or dark mode, and a usual export format.
 
 ## Install
+
+Use Docker to open Flowcharted from any device on your network, or the desktop app to use it on one computer.
+
+### With Docker
 
 You will need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
 
@@ -41,17 +45,37 @@ You will need [Docker](https://docs.docker.com/get-started/get-docker/) with Doc
 
 To use another port, change the first number of `8090:8090` in `docker-compose.yaml`.
 
+### As a desktop app
+
+Download the file for your computer from the [latest release](https://github.com/Patelpirata/flowcharted/releases/latest). The apps are not signed with a paid certificate, so Mac and Windows warn you the first time. Open them only if you downloaded them from that page.
+
+| System | File | First start |
+| --- | --- | --- |
+| **Mac** (macOS 13 or later) | `.dmg` | Drag Flowcharted into Applications and open it. When the Mac refuses, open **System Settings**, **Privacy & Security**, scroll down and choose **Open Anyway**. |
+| **Windows** (64-bit) | `.exe` | Run it. If Windows shows a blue warning, choose **More info**, then **Run anyway**. |
+| **Linux** (64-bit Intel or AMD) | `.AppImage` | Allow it to run with `chmod +x Flowcharted-*.AppImage`, then open it. |
+
+The app does not update itself. To upgrade, download the new version and install it the same way. Your charts stay where they are.
+
 ## Your charts
 
-Everything is in the `data` folder next to `docker-compose.yaml`, which is created on the first start:
+With Docker, everything is in the `data` folder next to `docker-compose.yaml`, which is created on the first start:
 
 - `data/charts` holds one readable JSON file per chart. **Save** and **Save as** put charts here.
 - `data/exports` holds files you choose to export to this machine. Other exports download to the device you are using.
 - `data/trash` holds deleted charts until you remove them.
 
+The desktop app has the same `data` folder, and asks where to save each export. To open the folder, choose **File**, **Show Charts Folder** in the menu bar. On Windows and Linux, press Alt to see the menu bar. The folder is in:
+
+- **Mac:** `~/Library/Application Support/Flowcharted`
+- **Windows:** `%APPDATA%\Flowcharted`
+- **Linux:** `~/.config/Flowcharted`
+
 **To back up,** copy the `data` folder.
 
-**To upgrade,** run this in the same folder. Your charts stay where they are.
+**To move charts** between Docker and the desktop app, choose **Back up all charts** in one and import that file in the other.
+
+**To upgrade with Docker,** run this in the same folder. Your charts stay where they are.
 
 ```sh
 docker compose pull
@@ -77,7 +101,7 @@ Flowcharted is developed with AI. Drafts of code, basic testing, and documentati
 
 ## Contributing
 
-There is no build step, and the app itself uses no third-party packages. [CONTRIBUTING.md](CONTRIBUTING.md) explains the files and how to run the tests.
+There is no build step, and the app itself uses no third-party packages. The desktop version adds [Electron](https://www.electronjs.org/), which supplies its window. [CONTRIBUTING.md](CONTRIBUTING.md) explains the files and how to run the tests.
 
 ## License
 

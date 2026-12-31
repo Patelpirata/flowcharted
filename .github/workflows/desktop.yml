@@ -1,0 +1,52 @@
+# Builds the desktop app for each system, then installs and tests what it built. The release uses these same files.
+name: Desktop
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - run: npm ci
+      - run: npm run desktop:build
+        env: { CSC_FOR_PULL_REQUEST: true } # else a pull request's Mac app gets no signature at all and will not start. There is no certificate here to leak.
+      - name: Test the Mac app, from its disk image
+        if: matrix.name == 'Mac'
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /tmp/flowcharted
+          cp -R /tmp/flowcharted/Flowcharted.app /Applications/
+          codesign --verify --deep --strict /Applications/Flowcharted.app
+          lipo -archs /Applications/Flowcharted.app/Contents/MacOS/Flowcharted
+          APP=/Applications/Flowcharted.app/Contents/MacOS/Flowcharted npm run test:desktop
+      - name: Test the Windows app, from its installer
+        if: matrix.name == 'Windows'
+        run: |
+          Start-Process -Wait (Get-Item dist/Flowcharted-*.exe).FullName -ArgumentList '/S'
+          $env:APP = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Flowcharted.exe | Select-Object -First 1).FullName
+          if (-not $env:APP) { throw 'The installer did not install the app.' }
+          npm run test:desktop
+      - name: Test the Linux app
+        if: matrix.name == 'Linux'
+        run: APP=$(echo "$PWD"/dist/*.AppImage) xvfb-run -a npm run test:desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Flowcharted-${{ matrix.name }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+            dist/*.AppImage
+          if-no-files-found: error
