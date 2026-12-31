@@ -1,0 +1,23 @@
+# How electron-builder packs the desktop app. The files are not signed with a paid certificate.
+appId: io.github.patelpirata.flowcharted
+productName: Flowcharted
+copyright: MIT License
+directories: { output: dist }
+files: [server.js, charts.js, example.json, public, desktop/main.js, desktop/icon.png, package.json, LICENSE]
+publish: null
+artifactName: Flowcharted-${version}-${os}.${ext}
+mac:
+  target: { target: dmg, arch: universal } # one file for Apple and Intel chips
+  icon: desktop/icon-mac.png
+  category: public.app-category.productivity
+  identity: "-" # Apple chips refuse to run an app with no signature at all, so give it one that names nobody
+  hardenedRuntime: false
+win:
+  target: { target: nsis, arch: x64 }
+  icon: desktop/icon.png
+linux:
+  target: { target: AppImage, arch: x64 }
+  icon: desktop/icon.png
+  category: Office
+  syncDesktopName: true # so the taskbar shows the icon
+toolsets: { appimage: 1.0.3 } # runs without the old FUSE 2 library, which current systems leave out

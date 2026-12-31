@@ -1,16 +1,28 @@
 {
   "name": "flowcharted",
-  "version": "0.9.0",
+  "productName": "Flowcharted",
+  "version": "0.10.0",
   "private": true,
   "description": "A simple, self-hosted flow chart editor.",
+  "homepage": "https://github.com/Patelpirata/flowcharted",
+  "author": "Patelpirata",
   "license": "MIT",
   "type": "module",
+  "main": "desktop/main.js",
+  "desktopName": "flowcharted.desktop",
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "DATA_DIR=./data node server.js",
     "test": "node --test test/server.test.js test/csv.test.js test/layout.test.js",
     "test:browser": "node --test test/browser.test.js",
-    "test:container": "sh test/container.sh"
+    "test:container": "sh test/container.sh",
+    "test:desktop": "node --test test/desktop.test.js",
+    "desktop": "electron .",
+    "desktop:build": "electron-builder --config desktop/builder.yaml --publish never"
   },
-  "devDependencies": { "playwright": "1.66.1" }
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright": "1.66.1"
+  }
 }

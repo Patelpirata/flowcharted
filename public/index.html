@@ -54,7 +54,7 @@
 
 <dialog id="exporter" aria-labelledby="export-title">
   <div class="bar"><h1 id="export-title">Export</h1><button id="export-close">Close</button></div>
-  <fieldset><legend>Where</legend>
+  <fieldset class="web"><legend>Where</legend>
     <label><input type="radio" name="export-to" value="device" checked><span><b>This device</b>As a download in your browser</span></label>
     <label><input type="radio" name="export-to" value="server"><span><b>The machine running Flowcharted</b>In its <code>data/exports</code> folder</span></label>
   </fieldset>
@@ -73,8 +73,8 @@
     <div class="bar"><h1 id="saver-title">Save as</h1><button type="button" id="saver-close">Close</button></div>
     <label class="field">Name<input id="saver-name" maxlength="120" required></label>
     <fieldset><legend>Where</legend>
-    <label><input type="radio" name="save-to" value="device"><span><b>This device</b>As a file you can import later</span></label>
-    <label><input type="radio" name="save-to" value="server" checked><span><b>The machine running Flowcharted</b>As a new chart in <code>data/charts</code>, opened in its own tab</span></label>
+    <label><input type="radio" name="save-to" value="device"><span><b class="web">This device</b><b class="app">A file</b><span class="web">As a file you can import later</span><span class="app">Saved where you choose, to import later</span></span></label>
+    <label><input type="radio" name="save-to" value="server" checked><span><b class="web">The machine running Flowcharted</b><b class="app">A new chart</b><span class="web">As a new chart in <code>data/charts</code>, opened in its own tab</span><span class="app">Kept with your other charts, opened in its own tab</span></span></label>
   </fieldset>
     <p id="saver-message" role="status"></p>
     <button class="main">Save</button>
@@ -96,7 +96,7 @@
   <label class="setting"><span><b>Snap to grid</b>Boxes line up as you move them</span><input type="checkbox" id="set-snap"></label>
   <label class="setting"><span><b>Appearance</b>Exports and prints are always light</span><select id="set-theme"><option value="auto">Same as device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label class="setting"><span><b>Export format</b>Chosen first in the Export box</span><select id="set-format"><option value="pdf">PDF</option><option value="png">PNG</option><option value="svg">SVG</option><option value="json">JSON</option></select></label>
-  <p>These apply to this browser only.</p>
+  <p class="web">These apply to this browser only.</p>
 </dialog>
 
 <dialog id="help" aria-labelledby="help-title">

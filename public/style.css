@@ -82,6 +82,8 @@ h2{font-size:16px;margin:20px 0 4px}
 .choices button{display:grid;gap:4px;align-content:start;text-align:left;padding:14px}
 .choices span{font-size:14px;font-weight:400;color:var(--soft)}
 #exporter .choices{grid-template-columns:repeat(2,1fr)}
+/* .web is for a browser, .app for the desktop app */
+html:not(.desktop) .app,.desktop .web{display:none!important}
 fieldset{border:0;padding:0;margin:0 0 14px;display:grid;gap:8px}
 legend,.field{font-size:14px;font-weight:600;padding:0 0 4px}
 .field{display:grid;gap:4px;margin-bottom:12px}.field input{min-height:44px;font-weight:400}

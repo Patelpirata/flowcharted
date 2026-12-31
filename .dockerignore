@@ -4,3 +4,5 @@ test
 .github
 *.md
 docs
+desktop
+dist

@@ -15,6 +15,7 @@ const selected = () => picked.size ? [...picked] : sel?.startsWith('nodes/') ? [
 const whole = ids => { const set = new Set(ids); return all('nodes').map(x => x[0]).filter(i => set.has(i) || ups(i).some(u => set.has(u))) }; // with everything inside the groups
 const uid = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 setColors();
+if (location.protocol === 'flowcharted:') document.documentElement.classList.add('desktop'); // desktop/main.js serves this page itself
 
 /* ---- settings, kept in this browser ---- */
 const settings = { snap: true, theme: 'auto', format: 'pdf' };

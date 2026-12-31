@@ -1,4 +1,4 @@
-# Publishes the version in package.json: runs the tests, uploads the Docker image, then creates the GitHub release.
+# Publishes the version in package.json: runs the tests, builds the desktop apps, uploads the Docker image, then creates the GitHub release.
 # To start it: Actions, Release, Run workflow.
 name: Release
 on:
@@ -22,8 +22,11 @@ jobs:
   test:
     needs: check
     uses: ./.github/workflows/test.yml
+  desktop:
+    needs: check
+    uses: ./.github/workflows/desktop.yml
   publish:
-    needs: [check, test]
+    needs: [check, test, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,5 +42,7 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build --platform linux/amd64,linux/arm64 -t "$IMAGE:$VERSION" -t "$IMAGE:latest" --push .
-      - name: Create the release
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Flowcharted $VERSION" --generate-notes
+      - uses: actions/download-artifact@v8
+        with: { pattern: Flowcharted-*, path: apps, merge-multiple: true }
+      - name: Create the release, with the desktop apps
+        run: gh release create "v$VERSION" apps/* --target "$GITHUB_SHA" --title "Flowcharted $VERSION" --generate-notes
