@@ -21,14 +21,13 @@ A simple flow chart editor that runs in one container and keeps your charts in y
 
 You will need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
 
-1. Download Flowcharted.
+1. Make a folder and download one file, [`docker-compose.yaml`](https://raw.githubusercontent.com/Patelpirata/flowcharted/main/docker-compose.yaml), into it.
 
    ```sh
-   git clone https://github.com/Patelpirata/flowcharted
+   mkdir flowcharted
    cd flowcharted
+   curl -O https://raw.githubusercontent.com/Patelpirata/flowcharted/main/docker-compose.yaml
    ```
-
-   Without Git, choose **Code**, then **Download ZIP** on the project's page, unzip it, and open a terminal in that folder.
 
 2. Start it.
 
@@ -52,7 +51,12 @@ Everything is in the `data` folder next to `docker-compose.yaml`, which is creat
 
 **To back up,** copy the `data` folder.
 
-**To upgrade,** replace the app's files, keep `data`, and run `docker compose up -d --build`.
+**To upgrade,** run this in the same folder. Your charts stay where they are.
+
+```sh
+docker compose pull
+docker compose up -d
+```
 
 ## Import a CSV
 
