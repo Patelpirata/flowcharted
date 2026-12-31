@@ -141,3 +141,65 @@ test('edits made while the server is away are kept', async t => {
   await page.route('**/api/**', r => r.abort()); await page.click('[data-add=step]'); await name(page, 'Offline'); await page.locator('#status.bad').waitFor();
   await page.unroute('**/api/**'); await saved(page); await page.reload(); await page.locator('.node', { hasText: 'Offline' }).waitFor();
 });
+
+test('keyboard shortcuts for help and shapes', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k), bg = () => page.mouse.click(40, 500);
+  await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  // / opens and closes Help, but types normally inside a text field
+  await key('/'); await page.locator('#help[open]').waitFor();
+  await key('/'); await page.locator('#help').waitFor({ state: 'hidden' });
+  // 1, 2, 3 drop shapes centered near the pointer and focus the name field
+  await page.mouse.move(400, 320); await key('1');
+  assert.equal(await page.locator('.node.step').count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  const first = await boxes(page).first().boundingBox();
+  assert.ok(Math.abs(first.x + first.width / 2 - 400) <= 24 && Math.abs(first.y + first.height / 2 - 320) <= 24);
+  await page.keyboard.type('A/B'); assert.equal(await page.inputValue('#f-label'), 'A/B');
+  assert.equal(await page.locator('#help[open]').count(), 0);
+  // Escape leaves any panel field while keeping the box selected; a second Escape deselects
+  await key('Escape');
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  assert.equal(await page.locator('.node.sel').count(), 1);
+  assert.equal(await page.locator('.node.step', { hasText: 'A/B' }).count(), 1);
+  await page.focus('[data-color=blue]'); await key('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('#panel')), null);
+  assert.equal(await page.locator('.node.sel').count(), 1);
+  await key('Escape'); assert.equal(await page.locator('.node.sel').count(), 0);
+  // Clicking a node then pressing Escape clears both selection and DOM focus highlight
+  await boxes(page).first().click(); await key('Escape');
+  assert.equal(await page.locator('.node.sel').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('.node')), null);
+  // Deselect, then drop decision and terminal at different pointer spots
+  await bg(); await page.mouse.move(650, 320); await key('2');
+  assert.equal(await page.locator('.node.decision').count(), 1);
+  await bg(); await page.mouse.move(400, 520); await key('3');
+  assert.equal(await page.locator('.node.terminal').count(), 1);
+  // With box(es) selected, 1/2/3 converts their shape and updates default dimensions
+  await bg(); await boxes(page).nth(0).click(); await key('2');
+  assert.ok((await boxes(page).nth(0).getAttribute('class')).includes('decision'));
+  assert.equal(parseFloat(await boxes(page).nth(0).evaluate(e => e.style.height)), 112);
+  await key('Control+z');
+  assert.ok((await boxes(page).nth(0).getAttribute('class')).includes('step'));
+  assert.equal(parseFloat(await boxes(page).nth(0).evaluate(e => e.style.height)), 56);
+  // Converting multiple selected boxes skips groups and undoes in one step
+  await bg(); await page.click('[data-add=group]'); await bg();
+  await key('Control+a'); await key('3');
+  assert.equal(await page.locator('.node.terminal').count(), 3);
+  assert.equal(await page.locator('.node.group').count(), 1);
+  await key('Control+z');
+  assert.equal(await page.locator('.node.step').count(), 1);
+  assert.equal(await page.locator('.node.decision').count(), 1);
+  assert.equal(await page.locator('.node.terminal').count(), 1);
+  // C cycles colors left-to-right, D toggles solid/dashed, and Ctrl+D duplicates
+  await bg(); await boxes(page).nth(0).click();
+  for (const c of ['blue', 'green', 'orange', 'red', 'purple', 'gray']) {
+    await key('c'); assert.equal(await page.getAttribute(`[data-color=${c}]`, 'aria-pressed'), 'true');
+  }
+  assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'false');
+  await key('d'); assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'true');
+  await key('d'); assert.equal(await page.getAttribute('#f-solid', 'aria-pressed'), 'true');
+  const beforeDup = await boxes(page).count();
+  await key('Control+d');
+  assert.equal(await boxes(page).count(), beforeDup + 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+});
