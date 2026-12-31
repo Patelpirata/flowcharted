@@ -23,6 +23,7 @@ jobs:
         with: { node-version: 26 }
       - run: npm ci
       - run: npm run desktop:build
+        env: { CSC_FOR_PULL_REQUEST: true } # else a pull request's Mac app gets no signature at all and will not start. There is no certificate here to leak.
       - name: Test the Mac app, from its disk image
         if: matrix.name == 'Mac'
         run: |
