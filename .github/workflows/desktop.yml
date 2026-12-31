@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Mac, os: macos-latest }
+          - { name: Mac, os: macos-26-intel } # macos-latest is often out of machines, and GitHub then cancels the job after 15 minutes. Either kind builds for both chips.
           - { name: Windows, os: windows-latest }
           - { name: Linux, os: ubuntu-latest }
     name: ${{ matrix.name }}
