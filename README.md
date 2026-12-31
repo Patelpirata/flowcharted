@@ -1,0 +1,80 @@
+# Flowcharted
+
+A simple flow chart editor that runs in one container and keeps your charts on your own machine. No accounts, no cloud, no outside connections.
+
+![A flow chart open in Flowcharted, with tabs along the top and the toolbox at the right](docs/screenshot.png)
+
+## Why I made it
+
+I made Flowcharted to provide a simple, open source alternative that runs completely locally and isn't tied to an account.
+
+## Features
+
+- **Flow chart shapes:** steps, decisions, start and end points, and groups, with six colors and solid or dashed lines.
+- **Select several boxes:** move, color, duplicate or delete them together.
+- **Copy and paste:** within a chart, or into another tab.
+- **Tabs:** keep several charts open, each with its own undo history.
+- **Automatic saving:** every change is saved to a plain folder on your machine.
+- **CSV import:** turn a table into a chart, such as an org chart.
+- **Tidy up:** one button arranges the whole chart, and Undo brings the old layout back.
+- **Export and print:** PDF, PNG, SVG and JSON.
+- **Trash and backup:** restore a deleted chart, or download all your charts as one file.
+- **Your preferences:** snap to grid, light or dark mode, and a usual export format.
+
+## Install
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
+
+1. Download Flowcharted.
+
+   ```sh
+   git clone https://github.com/Patelpirata/flowcharted
+   cd flowcharted
+   ```
+
+   Without Git, choose **Code**, then **Download ZIP** on the project's page, unzip it, and open a terminal in that folder.
+
+2. Start it.
+
+   ```sh
+   docker compose up -d
+   ```
+
+3. Open `http://<your machine's IP address>:8090`, then start a blank chart, open a saved one, or import a file.
+
+**There is no login.** Anyone who can reach the address can view and change every chart, so keep it on a network you trust. Do not open the port to the internet.
+
+To use another port, change the first number of `8090:8090` in `docker-compose.yaml`.
+
+## Your charts
+
+Everything is in the `data` folder next to `docker-compose.yaml`, which is created on the first start:
+
+- `data/charts` holds one readable JSON file per chart. **Save** and **Save as** put charts here.
+- `data/exports` holds files you choose to export to this machine. Other exports download to the device you are using.
+- `data/trash` holds deleted charts until you remove them.
+
+**To back up,** copy the `data` folder.
+
+**To upgrade,** replace the app's files, keep `data`, and run `docker compose up -d --build`.
+
+## Import a CSV
+
+Choose **File**, **Import** and pick a `.csv`. Each row becomes a box, and one column says which box it follows. The layout is automatic, and you can edit everything afterwards.
+
+```csv
+Name,Detail,Parent
+Dana,Director,
+Sam,Manager,Dana
+Lee,Analyst,Sam
+```
+
+The first row must hold the column names. `Title` or `Department` also works for Detail, and `Manager` or `Reports to` for Parent. If two rows share a name, add an `ID` column and use the IDs under Parent.
+
+## Contributing
+
+There is no build step, and the app itself uses no third-party packages. [CONTRIBUTING.md](CONTRIBUTING.md) explains the files and how to run the tests.
+
+## License
+
+MIT. The bundled Figtree font is under the SIL Open Font License, in `public/figtree-LICENSE.txt`.

@@ -1,0 +1,168 @@
+{
+ "format": "flowcharted",
+ "version": 1,
+ "name": "Example: publish an article",
+ "nodes": {
+  "start": {
+   "kind": "terminal",
+   "label": "Idea",
+   "sub": "",
+   "color": "green",
+   "dashed": false,
+   "parent": "",
+   "x": 60,
+   "y": 0,
+   "w": 160,
+   "h": 48
+  },
+  "draft": {
+   "kind": "step",
+   "label": "Write a draft",
+   "sub": "",
+   "color": "blue",
+   "dashed": false,
+   "parent": "",
+   "x": 52,
+   "y": 96,
+   "w": 176,
+   "h": 56
+  },
+  "rev": {
+   "kind": "step",
+   "label": "Review",
+   "sub": "A colleague reads it",
+   "color": "gray",
+   "dashed": false,
+   "parent": "team",
+   "x": 52,
+   "y": 232,
+   "w": 176,
+   "h": 56
+  },
+  "ok": {
+   "kind": "decision",
+   "label": "Ready?",
+   "sub": "",
+   "color": "orange",
+   "dashed": false,
+   "parent": "team",
+   "x": 52,
+   "y": 336,
+   "w": 176,
+   "h": 112
+  },
+  "team": {
+   "kind": "group",
+   "label": "Editor",
+   "sub": "",
+   "color": "purple",
+   "dashed": false,
+   "parent": "",
+   "x": 20,
+   "y": 184,
+   "w": 240,
+   "h": 288
+  },
+  "fix": {
+   "kind": "step",
+   "label": "Make changes",
+   "sub": "",
+   "color": "gray",
+   "dashed": false,
+   "parent": "",
+   "x": 340,
+   "y": 364,
+   "w": 176,
+   "h": 56
+  },
+  "pub": {
+   "kind": "step",
+   "label": "Publish",
+   "sub": "",
+   "color": "blue",
+   "dashed": false,
+   "parent": "",
+   "x": 52,
+   "y": 528,
+   "w": 176,
+   "h": 56
+  },
+  "done": {
+   "kind": "terminal",
+   "label": "Done",
+   "sub": "",
+   "color": "green",
+   "dashed": false,
+   "parent": "",
+   "x": 60,
+   "y": 632,
+   "w": 160,
+   "h": 48
+  }
+ },
+ "links": {
+  "l1": {
+   "a": "start",
+   "b": "draft",
+   "label": "",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  },
+  "l2": {
+   "a": "draft",
+   "b": "rev",
+   "label": "",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  },
+  "l3": {
+   "a": "rev",
+   "b": "ok",
+   "label": "",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  },
+  "l4": {
+   "a": "ok",
+   "b": "fix",
+   "label": "No",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  },
+  "l5": {
+   "a": "fix",
+   "b": "rev",
+   "label": "Again",
+   "color": "gray",
+   "dashed": true,
+   "arrow": "end",
+   "path": "right"
+  },
+  "l6": {
+   "a": "ok",
+   "b": "pub",
+   "label": "Yes",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  },
+  "l7": {
+   "a": "pub",
+   "b": "done",
+   "label": "",
+   "color": "gray",
+   "dashed": false,
+   "arrow": "end",
+   "path": "auto"
+  }
+ }
+}

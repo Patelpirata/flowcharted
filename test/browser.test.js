@@ -1,0 +1,143 @@
+// Needs a browser: npx playwright install chromium, or set CHROMIUM to one already installed.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { start } from './start.js';
+
+let app, browser;
+before(async () => { app = await start(); browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined }) });
+after(async () => { await browser?.close(); await app?.stop() });
+async function visit(t) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 850 } }), outside = [], errors = [];
+  page.on('request', r => { if (!r.url().startsWith(app.url) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) });
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/status of 400/.test(m.text())) errors.push(m.text()) });
+  t.after(async () => { await page.close(); assert.deepEqual(outside, [], 'no outside connections'); assert.deepEqual(errors, [], 'no page errors') });
+  await page.goto(app.url); await page.locator('#start[open]').waitFor(); return page;
+}
+const boxes = page => page.locator('.node'), lines = page => page.locator('#wires .hit'), saved = page => page.locator('#status', { hasText: /^Saved$/ }).waitFor();
+const name = async (page, text) => { await page.fill('#f-label', text); await page.press('#f-label', 'Enter') };
+async function drag(page, target, dx, dy) { const b = await target.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.mouse.up() }
+const menu = async (page, item) => { await page.click('#file-button'); await page.click(item) };
+async function save(page, button) { await menu(page, '#export'); await page.check(`[name=format][value=${button}]`); const [d] = await Promise.all([page.waitForEvent('download'), page.click('#export-go')]); return { name: d.suggestedFilename(), data: fs.readFileSync(await d.path()) } }
+
+test('draw a branch, undo, redo, reload', async t => {
+  const page = await visit(t); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  await page.fill('#name', 'Branch'); await page.press('#name', 'Enter');
+  await page.click('[data-add=decision]'); await name(page, 'Ready?');
+  await page.click('[data-add=step]'); await name(page, 'Ship'); await drag(page, boxes(page).nth(1), 0, 60);
+  await page.click('[data-add=step]'); await name(page, 'Fix'); await drag(page, boxes(page).nth(2), -300, 0);
+  for (const [to, label] of [[1, 'Yes'], [2, 'No']]) { await boxes(page).nth(0).click(); await page.click('text=Connect to…'); await boxes(page).nth(to).click(); await name(page, label) }
+  assert.equal(await lines(page).count(), 2);
+  await page.click('#panel >> text=Delete'); assert.equal(await lines(page).count(), 1);
+  await page.click('#undo'); assert.equal(await lines(page).count(), 2);
+  await page.click('#redo'); assert.equal(await lines(page).count(), 1);
+  await page.click('#undo'); await saved(page); await page.reload(); await boxes(page).first().waitFor();
+  assert.equal(await boxes(page).count(), 3); assert.equal(await lines(page).count(), 2); assert.equal(await page.inputValue('#name'), 'Branch');
+});
+
+test('export, then import', async t => {
+  const page = await visit(t); await page.click('#example'); await boxes(page).first().waitFor(); const n = await boxes(page).count();
+  const svg = await save(page, 'svg'); assert.match(String(svg.data), /^<svg[^>]*>.*Make changes.*<\/svg>$/s);
+  const png = await save(page, 'png'); assert.equal(png.data.toString('latin1', 1, 4), 'PNG'); assert.ok(png.data.length > 20000);
+  const pdf = await save(page, 'pdf'); assert.match(pdf.data.toString('latin1'), /^%PDF-1\.4\n.*%%EOF\n$/s); assert.match(pdf.name, /\.pdf$/);
+  const json = await save(page, 'json'); assert.match(json.name, /\.json$/);
+  await menu(page, '#open'); await page.setInputFiles('#file', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.locator('#start-message.bad').waitFor();
+  await page.setInputFiles('#file', { name: json.name, mimeType: 'application/json', buffer: json.data });
+  await page.locator('#start').waitFor({ state: 'hidden' }); assert.equal(await boxes(page).count(), n); assert.match(await page.inputValue('#name'), /\(2\)$/);
+});
+
+test('import a CSV', async t => {
+  const page = await visit(t), pick = (name, text) => page.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await pick('empty.csv', 'Name'); await page.locator('#start-message.bad').waitFor();
+  await pick('Team.csv', 'Name,Title,Manager\nAnn,CEO,\nBo,Rep,Ann\nCy,Rep,Nobody'); await page.locator('#start').waitFor({ state: 'hidden' });
+  assert.equal(await page.inputValue('#name'), 'Team'); assert.equal(await boxes(page).count(), 3); assert.equal(await lines(page).count(), 1); assert.match(await page.innerText('#hint'), /1 connection/);
+});
+
+test('delete and restore from the opening box', async t => {
+  const page = await visit(t); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' }); await page.fill('#name', 'Gone'); await page.press('#name', 'Enter'); await saved(page);
+  await menu(page, '#open'); await page.click('[aria-label="Delete Gone"]'); await page.locator('#start-message', { hasText: 'trash' }).waitFor();
+  assert.equal(await page.locator('#saved >> text=Gone').count(), 0);
+  await page.click('#trash summary'); await page.click('[aria-label="Restore Gone"]'); await page.locator('#saved >> text=Gone').click();
+  await page.locator('#start').waitFor({ state: 'hidden' }); assert.equal(await page.inputValue('#name'), 'Gone');
+});
+
+test('several charts in tabs', async t => {
+  const page = await visit(t), tabs = page.locator('.tab'); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  await page.fill('#name', 'First'); await page.press('#name', 'Enter'); await page.click('[data-add=step]'); await name(page, 'In first');
+  await page.click('#plus'); await page.locator('.tab', { hasText: 'First' }).waitFor(); await page.locator('.node').waitFor({ state: 'detached' });
+  await page.click('[data-add=step]'); await name(page, 'In second'); await page.keyboard.press('Control+s'); await page.locator('#hint', { hasText: 'Saved' }).waitFor();
+  await page.fill('#name', 'Second'); await page.locator('.tab button', { hasText: 'First' }).click(); await page.locator('.node', { hasText: 'In first' }).waitFor(); assert.equal(await boxes(page).count(), 1);
+  await page.click('#undo'); await page.click('#undo'); assert.equal(await boxes(page).count(), 0); await page.click('#redo'); await saved(page); // each tab keeps its own undo
+  await page.reload(); await boxes(page).first().waitFor(); assert.equal(await tabs.count(), 2);
+  await page.click('[aria-label="Close First"]'); await page.locator('.node', { hasText: 'In second' }).waitFor(); assert.equal(await page.inputValue('#name'), 'Second');
+  await page.click('[aria-label="Close Second"]'); await page.locator('#start[open]').waitFor(); await page.locator('#saved', { hasText: 'First' }).waitFor(); assert.equal(await tabs.count(), 0);
+});
+
+test('save as, and exporting to the server', async t => {
+  const page = await visit(t); await page.click('#example'); await boxes(page).first().waitFor(); const n = await boxes(page).count();
+  await menu(page, '#save-as'); await page.fill('#saver-name', 'My copy'); await page.click('#saver .main'); await page.locator('#saver').waitFor({ state: 'hidden' });
+  assert.equal(await page.inputValue('#name'), 'My copy'); assert.equal(await page.locator('.tab').count(), 2); assert.equal(await boxes(page).count(), n);
+  await menu(page, '#save-as'); await page.fill('#saver-name', 'On my laptop'); await page.check('[name=save-to][value=device]');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saver .main')]); assert.equal(d.suggestedFilename(), 'On my laptop.json'); assert.equal(JSON.parse(fs.readFileSync(await d.path())).name, 'On my laptop');
+  await menu(page, '#save-as'); assert.ok(await page.isChecked('[name=save-to][value=server]')); await page.click('#saver-close'); // back to its default
+  await menu(page, '#export'); assert.ok(await page.isChecked('[name=export-to][value=device]')); await page.check('[name=export-to][value=server]'); assert.ok(await page.isChecked('[name=format][value=pdf]')); await page.click('#export-go'); await page.locator('#hint', { hasText: 'data/exports/My copy.pdf' }).waitFor();
+  assert.match(fs.readFileSync(app.dir + '/exports/My copy.pdf', 'latin1'), /^%PDF/);
+});
+
+test('tidy up, info, settings and print', async t => {
+  const page = await visit(t); await page.click('#example'); await boxes(page).first().waitFor(); const spots = () => boxes(page).evaluateAll(l => l.map(e => e.style.left + e.style.top).join()), before = await spots();
+  await page.click('#tidy'); const after = await spots(); assert.notEqual(after, before); await page.click('#undo'); assert.equal(await spots(), before);
+  await menu(page, '#info'); await page.locator('#facts', { hasText: '8 boxes, 7 lines' }).waitFor(); await page.fill('#description', 'Line one\nLine two'); await page.click('#info-box .main'); await page.locator('#info-box').waitFor({ state: 'hidden' });
+  await menu(page, '#info'); await page.locator('#facts').waitFor(); assert.equal(await page.inputValue('#description'), 'Line one\nLine two'); await page.click('#info-box [data-close]');
+  await page.click('#settings-button'); await page.uncheck('#set-snap'); await page.selectOption('#set-theme', 'dark'); await page.selectOption('#set-format', 'svg'); await page.click('#settings [data-close]');
+  await page.reload(); await boxes(page).first().waitFor(); assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(14, 17, 22)');
+  await menu(page, '#export'); assert.ok(await page.isChecked('[name=format][value=svg]')); await page.click('#export-close');
+  await page.click('#help-button'); await page.locator('#version', { hasText: /^\d+\.\d+/ }).waitFor(); await page.click('#help [data-close]');
+  await page.evaluate(() => { window.print = () => { window.printed = document.querySelector('#paper img').naturalWidth } }); await page.keyboard.press('Control+p'); await page.waitForFunction(() => window.printed > 100);
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1'); assert.equal(pdf.match(/\/Type\s*\/Page\b/g).length, 1);
+  await page.evaluate(() => dispatchEvent(new Event('afterprint'))); assert.ok(await boxes(page).first().isVisible());
+});
+
+test('select several boxes, copy, cut and paste', async t => {
+  const page = await visit(t), chosen = page.locator('.node.sel'), spots = () => boxes(page).evaluateAll(l => l.map(e => [e.textContent, parseFloat(e.style.left), parseFloat(e.style.top)])), key = k => page.keyboard.press(k), bg = () => page.mouse.click(40, 500);
+  await page.click('#example'); await boxes(page).first().waitFor(); const n = await boxes(page).count(), m = await lines(page).count(), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  // Shift and click, then move both together
+  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 2); assert.match(await page.innerText('#panel'), /2 boxes selected/);
+  const a = await spots(); await drag(page, box('Idea'), -150, 0); const b = await spots(), moved = b.map((p, i) => [p[1] - a[i][1], p[2] - a[i][2]]).filter(d => d[0] || d[1]);
+  assert.equal(moved.length, 2); assert.deepEqual(moved[0], moved[1]); assert.ok(moved[0][0] < 0); assert.equal(await chosen.count(), 2);
+  await page.click('#undo'); assert.deepEqual(await spots(), a);
+  await page.click('[data-color=red]'); await page.click('#f-dashed'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
+  await box('Idea').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
+  // An area takes only the boxes wholly inside it, also when it starts on a group
+  const i = await box('Idea').boundingBox(), w = await box('Write a draft').boundingBox(); await page.keyboard.down('Shift'); await page.mouse.move(Math.min(i.x, w.x) - 12, i.y - 12); await page.mouse.down(); await page.mouse.move(Math.max(i.x + i.width, w.x + w.width) + 12, w.y + w.height + 8, { steps: 4 }); assert.ok(await page.isVisible('#area')); await page.mouse.up(); await page.keyboard.up('Shift');
+  assert.equal(await chosen.count(), 2); assert.ok(await page.isHidden('#area'));
+  // Copy and paste here: the line between them comes along, and the copies are what is selected
+  await key('Control+c'); await key('Control+v'); assert.equal(await boxes(page).count(), n + 2); assert.equal(await lines(page).count(), m + 1); assert.equal(await chosen.count(), 2);
+  await key('Control+v'); assert.equal(await boxes(page).count(), n + 4); assert.equal(new Set((await spots()).map(p => p.join())).size, n + 4, 'never exactly on top'); await page.click('#undo'); await page.click('#undo'); assert.equal(await boxes(page).count(), n);
+  // A group brings what is inside it. Cut takes all of it away, and paste puts it in another tab
+  const g = page.locator('.node.group'), inside = 2; await g.click({ position: { x: 10, y: 10 } }); await key('Control+x'); assert.equal(await boxes(page).count(), n - 1 - inside);
+  await page.click('#plus'); await page.locator('#empty').waitFor(); await key('Control+v'); assert.equal(await boxes(page).count(), 1 + inside); assert.equal(await lines(page).count(), 1);
+  await saved(page); await page.reload(); await boxes(page).first().waitFor(); assert.equal(await boxes(page).count(), 1 + inside);
+  // Everything, then delete, then back
+  await key('Control+a'); assert.equal(await chosen.count(), 1 + inside); await key('ArrowRight'); await key('Delete'); assert.equal(await boxes(page).count(), 0); await page.click('#undo'); assert.equal(await boxes(page).count(), 1 + inside);
+  // Clipboard text from elsewhere does nothing, and typing fields keep their own copy and paste
+  const paste = text => page.evaluate(text => { const d = new DataTransfer(); d.setData('application/x-flowcharted', text); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) }, text);
+  for (const bad of ['', 'hello', '{}', '{"nodes":{"a":{"kind":"<b>","x":0}},"links":{}}', '{"nodes":{"a":{"kind":"step","color":"constructor","x":0,"y":0,"w":100,"h":50}},"links":{}}']) await paste(bad);
+  assert.equal(await boxes(page).count(), 1 + inside); assert.match(await page.innerText('#hint'), /no copied boxes/);
+  await box('Review').click(); await page.focus('#f-label'); await key('Control+a'); await key('Control+c'); await key('End'); await key('Control+v'); assert.equal(await page.inputValue('#f-label'), 'ReviewReview'); assert.equal(await boxes(page).count(), 1 + inside);
+});
+
+test('two windows stay in step', async t => {
+  const one = await visit(t), two = await visit(t); await one.click('#example'); await boxes(one).first().waitFor(); await saved(one);
+  await two.goto(one.url()); await two.reload(); await boxes(two).first().waitFor(); const n = await boxes(two).count();
+  await one.click('[data-add=step]'); await name(one, 'From tab one'); await saved(one);
+  await two.locator('.node', { hasText: 'From tab one' }).waitFor({ timeout: 8000 }); assert.equal(await boxes(two).count(), n + 1);
+});
+
+test('edits made while the server is away are kept', async t => {
+  const page = await browser.newPage(); t.after(() => page.close()); await page.goto(app.url); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  await page.route('**/api/**', r => r.abort()); await page.click('[data-add=step]'); await name(page, 'Offline'); await page.locator('#status.bad').waitFor();
+  await page.unroute('**/api/**'); await saved(page); await page.reload(); await page.locator('.node', { hasText: 'Offline' }).waitFor();
+});

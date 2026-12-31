@@ -1,0 +1,16 @@
+{
+  "name": "flowcharted",
+  "version": "0.8.1",
+  "private": true,
+  "description": "A simple, self-hosted flow chart editor.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "DATA_DIR=./data node server.js",
+    "test": "node --test test/server.test.js test/csv.test.js test/layout.test.js",
+    "test:browser": "node --test test/browser.test.js",
+    "test:container": "sh test/container.sh"
+  },
+  "devDependencies": { "playwright": "1.66.1" }
+}

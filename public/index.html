@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Flowcharted</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head><body>
+<header>
+  <div id="top">
+    <span id="menus"><button id="file-button" popovertarget="menu">File</button><button id="settings-button">Settings</button><button id="help-button">Help</button></span>
+    <span id="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff"/><path d="M10.5 26V8H24M10.5 17H18" fill="none" stroke="#0a5cff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 13l4 4-4 4-4-4z" fill="#0a5cff"/></svg><span>Flowcharted</span></span>
+    <span id="status" role="status"></span>
+  </div>
+  <div id="tabbar">
+    <nav id="tabs" aria-label="Open charts"><input id="name" aria-label="Chart name" maxlength="120" hidden></nav>
+    <button id="plus" aria-label="New blank chart" title="New blank chart">+</button>
+  </div>
+</header>
+<div id="menu" popover>
+  <button id="new">New</button><button id="open">Open…</button><button id="save">Save <kbd>Ctrl S</kbd></button><button id="save-as">Save as…</button><button id="import-file">Import…</button><button id="export">Export…</button><button id="print">Print… <kbd>Ctrl P</kbd></button><button id="info">Info</button>
+</div>
+<main>
+  <div id="stage"><div id="world"><div id="nodes"></div><svg id="wires" aria-hidden="true"></svg></div><div id="area" hidden></div></div>
+  <div id="hint" role="status"></div>
+  <p id="empty" hidden>This chart is blank. Add a step to begin.</p>
+  <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+  <aside id="tools" aria-label="Tools" hidden>
+    <div class="shapes">
+      <button data-add="step"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="3" width="24" height="12" rx="2"/></svg>Step</button>
+      <button data-add="decision"><svg viewBox="0 0 28 18" aria-hidden="true"><path d="M14 1l12 8-12 8L2 9z"/></svg>Decision</button>
+      <button data-add="terminal"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="3" width="24" height="12" rx="6"/></svg>Start/End</button>
+      <button data-add="group"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="1" width="24" height="16" rx="2" stroke-dasharray="3 2"/></svg>Group</button>
+      <button id="undo">Undo</button><button id="redo">Redo</button><button id="tidy">Tidy up</button>
+    </div>
+    <form id="panel" hidden></form>
+  </aside>
+</main>
+<input id="file" type="file" accept=".json,.csv" hidden>
+
+<dialog id="start" aria-labelledby="start-title">
+  <div class="bar"><h1 id="start-title">Flowcharted</h1><button id="start-close">Close</button></div>
+  <div class="choices">
+    <button id="blank"><b>Blank chart</b><span>Start from nothing</span></button>
+    <button id="import"><b>Import a file</b><span>Open a chart, backup or CSV from this device</span></button>
+    <button id="example"><b>Example</b><span>See how a finished chart looks</span></button>
+  </div>
+  <p id="start-message" role="status"></p>
+  <h2>Saved charts</h2>
+  <ul id="saved"></ul>
+  <details id="trash"><summary>Trash</summary><ul id="trashed"></ul></details>
+  <p id="backup"><a href="api/backup" download>Back up all charts</a></p>
+</dialog>
+
+<dialog id="exporter" aria-labelledby="export-title">
+  <div class="bar"><h1 id="export-title">Export</h1><button id="export-close">Close</button></div>
+  <fieldset><legend>Where</legend>
+    <label><input type="radio" name="export-to" value="device" checked><span><b>This device</b>As a download in your browser</span></label>
+    <label><input type="radio" name="export-to" value="server"><span><b>The machine running Flowcharted</b>In its <code>data/exports</code> folder</span></label>
+  </fieldset>
+  <fieldset class="formats"><legend>Format</legend>
+    <label><input type="radio" name="format" value="pdf"><span><b>PDF</b>One page to print or share</span></label>
+    <label><input type="radio" name="format" value="png"><span><b>PNG</b>A picture for chat and slides</span></label>
+    <label><input type="radio" name="format" value="svg"><span><b>SVG</b>A sharp picture at any size</span></label>
+    <label><input type="radio" name="format" value="json"><span><b>JSON</b>The chart itself, to import later</span></label>
+  </fieldset>
+  <p id="export-message" role="status"></p>
+  <button id="export-go" class="main">Export</button>
+</dialog>
+
+<dialog id="saver" aria-labelledby="saver-title">
+  <form id="saver-form">
+    <div class="bar"><h1 id="saver-title">Save as</h1><button type="button" id="saver-close">Close</button></div>
+    <label class="field">Name<input id="saver-name" maxlength="120" required></label>
+    <fieldset><legend>Where</legend>
+    <label><input type="radio" name="save-to" value="device"><span><b>This device</b>As a file you can import later</span></label>
+    <label><input type="radio" name="save-to" value="server" checked><span><b>The machine running Flowcharted</b>As a new chart in <code>data/charts</code>, opened in its own tab</span></label>
+  </fieldset>
+    <p id="saver-message" role="status"></p>
+    <button class="main">Save</button>
+  </form>
+</dialog>
+
+<dialog id="info-box" aria-labelledby="info-title">
+  <form id="info-form">
+    <div class="bar"><h1 id="info-title">Info</h1><button type="button" data-close>Close</button></div>
+    <dl id="facts"></dl>
+    <label class="field">Description<textarea id="description" rows="5" maxlength="2000"></textarea></label>
+    <p id="info-message" role="status"></p>
+    <button class="main">Save</button>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="bar"><h1 id="settings-title">Settings</h1><button data-close>Close</button></div>
+  <label class="setting"><span><b>Snap to grid</b>Boxes line up as you move them</span><input type="checkbox" id="set-snap"></label>
+  <label class="setting"><span><b>Appearance</b>Exports and prints are always light</span><select id="set-theme"><option value="auto">Same as device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="setting"><span><b>Export format</b>Chosen first in the Export box</span><select id="set-format"><option value="pdf">PDF</option><option value="png">PNG</option><option value="svg">SVG</option><option value="json">JSON</option></select></label>
+  <p>These apply to this browser only.</p>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="bar"><h1 id="help-title">Help</h1><button data-close>Close</button></div>
+  <h2>Shortcuts</h2>
+  <dl>
+    <dt>Double-click a box or line</dt><dd>Edit its text</dd>
+    <dt>Shift and click</dt><dd>Select several boxes, one at a time</dd>
+    <dt>Shift and drag</dt><dd>Select every box inside an area</dd>
+    <dt>Ctrl A</dt><dd>Select all boxes</dd>
+    <dt>Ctrl C, Ctrl X, Ctrl V</dt><dd>Copy, cut and paste boxes, here or in another tab</dd>
+    <dt>Arrow keys</dt><dd>Move the selected boxes. Add Shift to move them further</dd>
+    <dt>Delete</dt><dd>Remove what is selected</dd>
+    <dt>Escape</dt><dd>Select nothing</dd>
+    <dt>Ctrl Z, Ctrl Y</dt><dd>Undo, redo</dd>
+    <dt>Ctrl S, Ctrl P</dt><dd>Save, print</dd>
+    <dt>Drag the background</dt><dd>Move around the chart</dd>
+    <dt>Ctrl and scroll, or pinch</dt><dd>Zoom</dd>
+  </dl>
+  <p>On a Mac, use Cmd in place of Ctrl.</p>
+  <h2>Import a CSV</h2>
+  <p>Each row becomes a box. The Parent column says which box it follows. Title or Department works in place of Detail, and Manager in place of Parent. If two rows share a name, add an ID column and use the IDs under Parent.</p>
+  <pre>Name,Detail,Parent
+Dana,Director,
+Sam,Manager,Dana
+Lee,Analyst,Sam</pre>
+  <h2>About</h2>
+  <p>Flowcharted <span id="version"></span>. A simple flow chart editor that keeps your charts on your own machine. <a href="https://github.com/Patelpirata/flowcharted" target="_blank" rel="noreferrer">Get the code on GitHub</a>. Open source under the MIT License, with the <a href="figtree-LICENSE.txt" target="_blank">Figtree font</a>.</p>
+</dialog>
+<div id="paper"></div>
+</body></html>
