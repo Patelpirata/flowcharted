@@ -37,3 +37,19 @@ npm run test:browser
 
 npm run test:container   # needs Docker
 ```
+
+## Run your changes in Docker
+
+```sh
+docker build -t ghcr.io/patelpirata/flowcharted:latest .
+docker compose up -d
+```
+
+To go back to the published image, run `docker compose pull`, then `docker compose up -d`.
+
+## Make a release
+
+1. Raise `version` in `package.json` and `package-lock.json`, and merge that into `main`.
+2. On GitHub, choose **Actions**, **Release**, then **Run workflow**.
+
+This runs all the tests, uploads the Docker image and creates the GitHub release. If a test fails, nothing is published.

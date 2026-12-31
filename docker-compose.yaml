@@ -1,6 +1,6 @@
 services:
   flowcharted:
-    build: .
+    image: ghcr.io/patelpirata/flowcharted:latest
     ports:
       - "8090:8090"
     volumes:
