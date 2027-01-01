@@ -5,7 +5,7 @@ import { arrange } from './layout.js';
 const $ = id => document.getElementById(id), stage = $('stage'), world = $('world'), box = $('nodes'), wires = $('wires'), panel = $('panel');
 const items = new Map(), els = new Map();                      // key: 'nodes/id' or 'links/id'
 let tabs = [], chart = null;                                   // open charts, and the one on screen: {id, name, rev, past, future, view}
-let sel = null, picked = new Set(), linking = null, view = { x: 20, y: 20, k: 1 }, past = [], future = [], drag = null; // sel: the one selected item. picked: the ids of the boxes when several are selected
+let sel = null, picked = new Set(), anchor = null, linking = null, view = { x: 20, y: 20, k: 1 }, past = [], future = [], drag = null; // sel: the one selected item. picked: the ids of the boxes when several are selected
 const node = id => items.get('nodes/' + id);
 const all = set => [...items].filter(([k]) => k.startsWith(set + '/')).map(([k, v]) => [k.slice(set.length + 1), v]);
 const ups = id => { const out = []; for (let p = node(id)?.parent; p && p !== id && !out.includes(p) && node(p); p = node(p).parent) out.push(p); return out }; // the groups around a box
@@ -71,6 +71,7 @@ function apply(step, i) {
 }
 function prune() { // forgets selected items that no longer exist
   if (sel && !items.has(sel)) sel = null;
+  if (anchor && !node(anchor)) anchor = null;
   for (const i of picked) if (!node(i)) picked.delete(i);
   if (picked.size === 1) { sel = 'nodes/' + [...picked][0]; picked.clear() }
 }
@@ -84,7 +85,7 @@ function draw() {
     want.add(id); let e = els.get(id);
     if (!e) { e = document.createElement('div'); e.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); e.dataset.id = id; e.tabIndex = 0; e.setAttribute('role', 'button'); box.append(e); els.set(id, e) }
     e.className = `node ${n.kind}${sel === 'nodes/' + id ? ' sel one' : picked.has(id) ? ' sel' : ''}`;
-    const look = [n.kind, n.w, n.h, n.color, n.dashed].join();
+    const look = [n.kind, n.w, n.h, n.color, n.dashed, n.line].join();
     if (e.dataset.look !== look) { e.dataset.look = look; e.querySelector('svg')?.remove(); e.append(svg('svg', {}, outline(n))) }
     e.children[0].textContent = n.label; e.children[1].textContent = n.sub; e.setAttribute('aria-label', n.label || 'Unnamed ' + n.kind);
     Object.assign(e.style, { left: n.x + 'px', top: n.y + 'px', width: n.w + 'px', height: n.h + 'px', zIndex: depth(id) * 2 + (n.kind === 'group' ? 0 : 1) });
@@ -107,6 +108,13 @@ function fit() {
   view = { k, x: (W - b.w * k) / 2 - b.x * k, y: Math.max(20, (H - b.h * k) / 2) - b.y * k }; place();
 }
 function zoom(f, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) { const k = Math.min(3, Math.max(.2, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; place() }
+function reveal(n) {
+  const pad = 40, W = clear(), H = stage.clientHeight - (innerWidth > 640 ? 0 : 130);
+  const l = n.x * view.k + view.x, r = (n.x + n.w) * view.k + view.x, t = n.y * view.k + view.y, b = (n.y + n.h) * view.k + view.y;
+  if (l < pad) view.x += pad - l; else if (r > W - pad) view.x -= r - (W - pad);
+  if (t < pad) view.y += pad - t; else if (b > H - pad) view.y -= b - (H - pad);
+  place();
+}
 
 /* ---- side panel ---- */
 const KIND = [['step', 'Step'], ['decision', 'Decision'], ['terminal', 'Start/End'], ['group', 'Group']];
@@ -115,7 +123,7 @@ function fillPanel() {
   // Same item: refresh values in place, so a click that ends an edit still lands on its button.
   if (panel.dataset.key === key) { if (picked.size) $('count').textContent = `${picked.size} boxes selected`; for (const k of ['label', 'sub', 'kind', 'arrow', 'path']) { const e = $('f-' + k); if (e && e !== document.activeElement) e.value = it[k] } return marks(it) }
   panel.dataset.key = key; panel.replaceChildren(); const several = picked.size > 0, isNode = several || sel.startsWith('nodes/');
-  const set = (key, v) => { flush(); commit((picked.size ? selected().map(i => 'nodes/' + i) : [sel]).filter(k => items.has(k)).map(k => [k, { ...items.get(k), [key]: v }])) };
+  const set = patch => { flush(); commit((picked.size ? selected().map(i => 'nodes/' + i) : [sel]).filter(k => items.has(k)).map(k => [k, { ...items.get(k), ...patch }])) };
   const field = (name, key, options) => {
     const l = document.createElement('label'), e = document.createElement(options ? 'select' : 'input'), mine = sel; l.append(name, e); e.id = 'f-' + key;
     for (const [v, t] of options ?? []) e.append(new Option(t, v));
@@ -126,10 +134,30 @@ function fillPanel() {
   if (several) { const b = document.createElement('b'); b.id = 'count'; b.textContent = `${picked.size} boxes selected`; panel.append(b) }
   else field(isNode ? 'Name' : 'Label', 'label');
   if (isNode && !several) { field('Detail', 'sub'); field('Shape', 'kind', KIND) }
+  const line = document.createElement('label'), lb = document.createElement('button'), lm = document.createElement('div');
+  lb.type = 'button'; lb.id = 'f-line'; lb.className = 'picker'; lb.title = 'Line style (D)'; lb.setAttribute('aria-haspopup', 'listbox'); lb.setAttribute('aria-expanded', 'false');
+  lm.id = 'f-line-menu'; lm.className = 'picker-menu'; lm.popover = 'auto'; lm.setAttribute('role', 'listbox');
+  for (const [v, t] of LINE_OPTS) {
+    const o = document.createElement('button'); o.type = 'button'; o.setAttribute('role', 'option'); o.dataset.value = v;
+    o.append(document.createTextNode(t), linePreview(v));
+    o.onclick = () => { lm.hidePopover(); set({ line: v, dashed: v === 'dashed' }) };
+    lm.append(o);
+  }
+  lb.onclick = () => {
+    const r = lb.getBoundingClientRect();
+    Object.assign(lm.style, { left: r.left + 'px', top: r.bottom + 4 + 'px', width: r.width + 'px' });
+    lm.togglePopover(); lm.querySelector('[aria-selected=true], button')?.focus();
+  };
+  lm.addEventListener('toggle', e => lb.setAttribute('aria-expanded', e.newState === 'open'));
+  lm.addEventListener('keydown', e => {
+    const opts = [...lm.querySelectorAll('[role=option]')], i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[(i + 1) % opts.length].focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus() }
+  });
+  line.append('Line', lb, lm); panel.append(line);
   const colors = document.createElement('div'); colors.className = 'swatches'; colors.setAttribute('role', 'group'); colors.setAttribute('aria-label', 'Color');
-  for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = c; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set('color', c); colors.append(b) }
+  for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = c; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set({ color: c }); colors.append(b) }
   panel.append(colors);
-  row(['Solid', () => set('dashed', false), 'f-solid', 'Toggle solid/dashed (D)'], ['Dashed', () => set('dashed', true), 'f-dashed', 'Toggle solid/dashed (D)']);
   if (several) row(...(selected().some(i => node(i)?.kind === 'group') ? [['Ungroup', ungroupSelected, null, 'Ungroup (Ctrl+Shift+G)']] : []), ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
   else if (isNode) {
     row(['Connect to…', startLink], ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
@@ -143,15 +171,42 @@ function fillPanel() {
   row(['Delete', () => remove(), null, 'Delete (Del)'], ['Done', () => select(null), null, 'Done (Esc)']); marks(it);
 }
 // The color and outline that all selected boxes share, if they do.
-function alike() { const list = selected().map(node), same = k => list.every(n => n[k] === list[0][k]) ? list[0][k] : null; return { color: same('color'), dashed: same('dashed') } }
+const LINE_OPTS = [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']];
+const lineOf = it => it.line ?? (it.dashed ? 'dashed' : 'solid');
+function linePreview(v) {
+  const dash = v === 'dashed' ? { 'stroke-dasharray': '7 5' } : v === 'dotted' ? { 'stroke-dasharray': '2 5', 'stroke-linecap': 'round' } : {};
+  return svg('svg', { viewBox: '0 0 64 10', 'aria-hidden': 'true' }, svg('line', { x1: 2, y1: 5, x2: 62, y2: 5, stroke: 'currentColor', 'stroke-width': 2.5, ...dash }));
+}
+function alike() { const list = selected().map(node), same = f => list.every(n => f(n) === f(list[0])) ? f(list[0]) : null; return { color: same(n => n.color), line: same(lineOf) } }
 function marks(it) {
-  $('f-solid').setAttribute('aria-pressed', it.dashed === false); $('f-dashed').setAttribute('aria-pressed', it.dashed === true);
+  const v = it.line === null ? '' : lineOf(it), lb = $('f-line'), label = LINE_OPTS.find(([k]) => k === v)?.[1] ?? 'Mixed';
+  lb.dataset.value = v; lb.replaceChildren(document.createTextNode(label), ...(v ? [linePreview(v)] : []));
+  for (const o of $('f-line-menu').querySelectorAll('[role=option]')) o.setAttribute('aria-selected', o.dataset.value === v);
   for (const b of panel.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed', b.dataset.color === it.color);
 }
 function flush() { const a = document.activeElement; if (a?.tagName === 'INPUT' && (panel.contains(a) || a === $('name'))) a.blur() }
-function select(k) { flush(); if (!k && document.activeElement?.closest?.('.node')) document.activeElement.blur(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
+function select(k) { flush(); anchor = k?.startsWith('nodes/') ? k.slice(6) : null; if (!k && document.activeElement?.closest?.('.node')) document.activeElement.blur(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
 function selectBoxes(ids) { flush(); sel = null; picked = new Set(ids); prune(); draw(); fillPanel() }
-const toggle = id => { const now = selected(); selectBoxes(now.includes(id) ? now.filter(i => i !== id) : [...now, id]) };
+const toggle = id => {
+  const now = selected(), has = now.includes(id), next = has ? now.filter(i => i !== id) : [...now, id];
+  anchor = has ? (anchor === id ? next.at(-1) ?? null : anchor) : id;
+  selectBoxes(next);
+};
+function selectRange(id, additive) {
+  const startId = selected().includes(anchor) ? anchor : selected()[0];
+  const from = startId && node(startId), to = node(id);
+  if (!to) return;
+  if (!from) { select('nodes/' + id); return }
+  const x1 = Math.min(from.x, to.x), y1 = Math.min(from.y, to.y);
+  const x2 = Math.max(from.x + from.w, to.x + to.w), y2 = Math.max(from.y + from.h, to.y + to.h);
+  const inBox = all('nodes').filter(([i, n]) => {
+    if (i === startId || i === id) return true;
+    if (n.kind === 'group') return n.x >= x1 && n.y >= y1 && n.x + n.w <= x2 && n.y + n.h <= y2;
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    return cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2;
+  }).map(x => x[0]);
+  selectBoxes(additive ? [...selected(), ...inBox] : inBox);
+}
 function remove(ids = selected()) {
   if (sel?.startsWith('links/')) return commit([[sel, null]]);
   const out = new Set(ids);
@@ -171,7 +226,7 @@ function terminalLabel() {
 }
 function add(kind, pos) {
   flush(); const [w, h] = SIZE[kind], [px, py] = pos ?? [clear() / 2, stage.clientHeight / 3];
-  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: terminalLabel(), group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
+  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: terminalLabel(), group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, line: 'solid', parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
 }
 function groupSelected(pos) {
   flush(); const top = selected(); if (!top.length) return add('group', pos);
@@ -185,8 +240,8 @@ function groupSelected(pos) {
   const w = Math.max(160, right - x), h = Math.max(96, bottom - y);
   const g = { kind: 'group', label: 'New group', sub: '', color: 'gray', dashed: false, parent: '', x, y, w, h };
   const groups = all('nodes').filter(([i, n]) => n.kind === 'group' && !idSet.has(i));
-  g.parent = home(null, g, groups);
-  const id = uid(), roots = allIds.filter(i => !idSet.has(node(i).parent));
+  const id = uid(), roots = allIds.filter(i => !idSet.has(node(i).parent)), shared = node(roots[0]).parent;
+  g.parent = roots.every(i => node(i).parent === shared) ? shared : home(null, g, groups);
   commit([['nodes/' + id, g], ...roots.map(i => ['nodes/' + i, { ...node(i), parent: id }])]);
   select('nodes/' + id); edit();
 }
@@ -206,12 +261,12 @@ function setKind(kind) {
   });
   if (changes.length) commit(changes);
 }
-function toggleDashed() {
+function cycleLine() {
   flush();
   const keys = (picked.size ? selected().map(i => 'nodes/' + i) : sel ? [sel] : []).filter(k => items.has(k));
   if (!keys.length) return;
-  const dashed = !keys.every(k => items.get(k).dashed);
-  commit(keys.map(k => [k, { ...items.get(k), dashed }]));
+  const order = LINE_OPTS.map(x => x[0]), next = order[(order.indexOf(lineOf(items.get(keys[0]))) + 1) % order.length];
+  commit(keys.map(k => [k, { ...items.get(k), line: next, dashed: next === 'dashed' }]));
 }
 function cycleColor() {
   flush();
@@ -219,6 +274,21 @@ function cycleColor() {
   if (!keys.length) return;
   const order = Object.keys(PALETTE), next = order[(order.indexOf(items.get(keys[0]).color) + 1) % order.length];
   commit(keys.map(k => [k, { ...items.get(k), color: next }]));
+}
+function branch(dx, dy) {
+  flush(); const fromId = sel?.startsWith('nodes/') && !picked.size ? sel.slice(6) : null, from = fromId && node(fromId);
+  if (!from || from.kind === 'group') return;
+  const kind = 'step', [w, h] = SIZE[kind], gap = GRID * 3;
+  let x = snap(dx > 0 ? from.x + from.w + gap : dx < 0 ? from.x - gap - w : from.x + (from.w - w) / 2, w);
+  let y = snap(dy > 0 ? from.y + from.h + gap : dy < 0 ? from.y - gap - h : from.y + (from.h - h) / 2, h);
+  const hits = () => all('nodes').some(([, o]) => o.kind !== 'group' && x < o.x + o.w + 8 && o.x < x + w + 8 && y < o.y + o.h + 8 && o.y < y + h + 8);
+  const [nx, ny] = dx ? [0, h + GRID] : [w + GRID, 0];
+  while (hits()) { x = snap(x + nx, w); y = snap(y + ny, h) }
+  const n = { kind, label: 'New step', sub: '', color: 'gray', dashed: false, parent: '', x, y, w, h };
+  n.parent = home(null, n);
+  const id = uid(), linkId = uid();
+  commit([['nodes/' + id, n], ['links/' + linkId, { a: fromId, b: id, label: '', color: 'gray', dashed: false, arrow: 'end', path: 'auto' }]]);
+  select('nodes/' + id); els.get(id)?.focus({ preventScroll: true }); reveal(n);
 }
 function tidy() {
   flush(); if (!all('nodes').length) return; const { boxes, paths } = arrange(new Map(all('nodes')), new Map(all('links')));
@@ -237,9 +307,9 @@ function copied() {
 // Another page can put anything on the clipboard, so take only what this app knows. Null if there is nothing to use.
 function readClip(text) {
   try {
-    const d = JSON.parse(text), str = (v, n) => String(v ?? '').slice(0, n), one = (v, list) => { if (!list.includes(v)) throw 0; return v }, num = (v, a, b) => { if (!Number.isFinite(v)) throw 0; return Math.min(b, Math.max(a, v)) }, colors = Object.keys(PALETTE);
-    const nodes = Object.fromEntries(Object.entries(d.nodes).map(([i, n]) => [i, { kind: one(n.kind, Object.keys(SIZE)), label: str(n.label, 300), sub: str(n.sub, 600), color: one(n.color, colors), dashed: n.dashed === true, parent: str(n.parent, 100), x: num(n.x, -1e6, 1e6), y: num(n.y, -1e6, 1e6), w: num(n.w, 80, 1e4), h: num(n.h, 40, 1e4) }]));
-    const links = Object.fromEntries(Object.entries(d.links).filter(([, l]) => Object.hasOwn(nodes, l.a) && Object.hasOwn(nodes, l.b)).map(([i, l]) => [i, { a: l.a, b: l.b, label: str(l.label, 300), color: one(l.color, colors), dashed: l.dashed === true, arrow: one(l.arrow, ['end', 'both', 'none']), path: one(l.path, ['auto', 'left', 'right']) }]));
+    const d = JSON.parse(text), str = (v, n) => String(v ?? '').slice(0, n), one = (v, list) => { if (!list.includes(v)) throw 0; return v }, num = (v, a, b) => { if (!Number.isFinite(v)) throw 0; return Math.min(b, Math.max(a, v)) }, colors = Object.keys(PALETTE), lineOf = o => o.line !== undefined ? one(o.line, ['solid', 'dashed', 'dotted']) : o.dashed === true ? 'dashed' : 'solid';
+    const nodes = Object.fromEntries(Object.entries(d.nodes).map(([i, n]) => { const line = lineOf(n); return [i, { kind: one(n.kind, Object.keys(SIZE)), label: str(n.label, 300), sub: str(n.sub, 600), color: one(n.color, colors), dashed: line === 'dashed', line, parent: str(n.parent, 100), x: num(n.x, -1e6, 1e6), y: num(n.y, -1e6, 1e6), w: num(n.w, 80, 1e4), h: num(n.h, 40, 1e4) }] }));
+    const links = Object.fromEntries(Object.entries(d.links).filter(([, l]) => Object.hasOwn(nodes, l.a) && Object.hasOwn(nodes, l.b)).map(([i, l]) => { const line = lineOf(l); return [i, { a: l.a, b: l.b, label: str(l.label, 300), color: one(l.color, colors), dashed: line === 'dashed', line, arrow: one(l.arrow, ['end', 'both', 'none']), path: one(l.path, ['auto', 'left', 'right']) }] }));
     return Object.keys(nodes).length ? { nodes, links } : null;
   } catch { return null }
 }
@@ -269,7 +339,7 @@ function startLink() { flush(); linking = sel.slice(6); stage.classList.add('lin
 function endLink() { linking = null; stage.classList.remove('link'); $('hint').textContent = '' }
 function finishLink(b) {
   const a = linking; endLink(); if (a === b || !node(a)) return;
-  const id = uid(); commit([['links/' + id, { a, b, label: '', color: 'gray', dashed: false, arrow: 'end', path: 'auto' }]]); select('links/' + id);
+  const id = uid(); commit([['links/' + id, { a, b, label: '', color: 'gray', dashed: false, line: 'solid', arrow: 'end', path: 'auto' }]]); select('links/' + id);
 }
 // The smallest group whose area holds the middle of the box.
 function home(id, n, groups = all('nodes').filter(([, g]) => g.kind === 'group')) {
@@ -297,7 +367,7 @@ stage.addEventListener('pointerdown', e => {
   if (pts.size === 2) { revert(); pinch = spread(); return } if (pts.size > 2) return;
   const el = e.target.closest('.node'), link = e.target.dataset?.link, [px, py] = at(e);
   if (linking && el) { finishLink(el.dataset.id); drag = { mode: 'none' }; return }
-  if (e.shiftKey || e.ctrlKey || e.metaKey) { drag = { mode: 'area', id: el?.dataset.id, px, py, moved: false }; return }
+  if (e.shiftKey || e.ctrlKey || e.metaKey) { drag = { mode: 'area', id: el?.dataset.id, px, py, moved: false, shift: e.shiftKey, mod: e.ctrlKey || e.metaKey }; return }
   if (link) { select('links/' + link); drag = { mode: 'none' }; return }
   if (el) { const id = el.dataset.id, size = e.target.tagName === 'I', ids = size ? [id] : whole(picked.has(id) ? selected() : [id]); drag = { mode: size ? 'size' : 'move', id, px, py, before: spots(ids), moved: false }; return }
   drag = { mode: 'pan', px, py, x: view.x, y: view.y, moved: false }; stage.classList.add('pan');
@@ -323,7 +393,7 @@ function up(e) {
   drag = null; if (!d || d.mode === 'none') return;
   if (d.mode === 'pan') { if (!d.moved) { endLink(); select(null) } return }
   if (d.mode === 'area') {
-    $('area').hidden = true; if (!d.moved) { if (d.id) toggle(d.id); return }
+    $('area').hidden = true; if (!d.moved) { if (d.id) d.shift ? selectRange(d.id, d.mod) : toggle(d.id); return }
     const [px, py] = at(e), x1 = (Math.min(px, d.px) - view.x) / view.k, y1 = (Math.min(py, d.py) - view.y) / view.k, x2 = (Math.max(px, d.px) - view.x) / view.k, y2 = (Math.max(py, d.py) - view.y) / view.k;
     return selectBoxes([...selected(), ...all('nodes').filter(([, n]) => n.x >= x1 && n.y >= y1 && n.x + n.w <= x2 && n.y + n.h <= y2).map(n => n[0])]);
   }
@@ -347,19 +417,28 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { endLink(); select(null); return }
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
   if (mod && key === 'a') { e.preventDefault(); selectBoxes(all('nodes').map(x => x[0])); return }
-  if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); toggleDashed(); return }
+  const dir = mod && !e.shiftKey && !e.altKey && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (dir) { e.preventDefault(); if (!e.repeat) branch(...dir); return }
+  if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); cycleLine(); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'c' && (sel || picked.size)) { e.preventDefault(); cycleColor(); return }
   const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
   if (shape) { e.preventDefault(); selected().length ? setKind(shape) : add(shape, cursor); return }
   const el = e.target.closest?.('.node');
-  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
+  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) selectRange(el.dataset.id, mod); else if (mod) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
   if (!sel && !picked.size || e.target.closest?.('button')) return;
+  if (e.key === 'Enter' && sel && !picked.size) { e.preventDefault(); edit(); return }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return }
   const s = (settings.snap ? GRID : 8) * (e.shiftKey ? 5 : 1), m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
   if (m && selected().length) { e.preventDefault(); const before = spots(whole(selected())); shift(before, ...m); land(before) }
 });
 panel.addEventListener('submit', e => { e.preventDefault(); flush() });
-panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() } });
+panel.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); flush(); return }
+  if (e.key !== 'Escape') return;
+  e.preventDefault(); e.stopPropagation();
+  if ($('f-line-menu')?.matches(':popover-open')) { $('f-line-menu').hidePopover(); $('f-line')?.focus(); return }
+  endLink(); document.activeElement?.blur();
+});
 addEventListener('keydown', e => { const key = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase(), act = { s: saveNow, p: print }[key]; if (act) { e.preventDefault(); if (!document.querySelector('dialog[open]')) act() } });
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => b.dataset.add === 'group' && selected().length ? groupSelected() : add(b.dataset.add);
 $('tidy').onclick = tidy; $('undo').onclick = undo; $('redo').onclick = redo; $('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit;
@@ -387,7 +466,7 @@ function take(c) {
   chart.name = c.name; chart.rev = c.rev; if (document.activeElement !== $('name')) showName();
   prune(); draw(); fillPanel();
 }
-function clearStage() { if (chart) Object.assign(chart, { past, future, view }); chart = null; items.clear(); sel = null; picked.clear(); drag = null; $('area').hidden = true; past = []; future = []; endLink(); history.replaceState(null, '', location.pathname); showName(); say(''); draw(); fillPanel() }
+function clearStage() { if (chart) Object.assign(chart, { past, future, view }); chart = null; items.clear(); sel = null; picked.clear(); anchor = null; drag = null; $('area').hidden = true; past = []; future = []; endLink(); history.replaceState(null, '', location.pathname); showName(); say(''); draw(); fillPanel() }
 const STILL = 'The open chart has changes that are not saved yet. Try again in a moment.';
 let asked = 0;
 async function open(id, keepBox) {

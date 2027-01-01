@@ -103,13 +103,13 @@ test('tidy up, info, settings and print', async t => {
 test('select several boxes, copy, cut and paste', async t => {
   const page = await visit(t), chosen = page.locator('.node.sel'), spots = () => boxes(page).evaluateAll(l => l.map(e => [e.textContent, parseFloat(e.style.left), parseFloat(e.style.top)])), key = k => page.keyboard.press(k), bg = () => page.mouse.click(40, 500);
   await page.click('#example'); await boxes(page).first().waitFor(); const n = await boxes(page).count(), m = await lines(page).count(), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
-  // Shift and click, then move both together
-  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 2); assert.match(await page.innerText('#panel'), /2 boxes selected/);
+  // Ctrl and click, then move both together
+  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Control'] }); assert.equal(await chosen.count(), 2); assert.match(await page.innerText('#panel'), /2 boxes selected/);
   const a = await spots(); await drag(page, box('Idea'), -150, 0); const b = await spots(), moved = b.map((p, i) => [p[1] - a[i][1], p[2] - a[i][2]]).filter(d => d[0] || d[1]);
   assert.equal(moved.length, 2); assert.deepEqual(moved[0], moved[1]); assert.ok(moved[0][0] < 0); assert.equal(await chosen.count(), 2);
   await page.click('#undo'); assert.deepEqual(await spots(), a);
-  await page.click('[data-color=red]'); await page.click('#f-dashed'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
-  await box('Idea').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
+  await page.click('[data-color=red]'); await page.click('#f-line'); await page.click('#f-line-menu [data-value=dashed]'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
+  await box('Idea').click({ modifiers: ['Control'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
   // An area takes only the boxes wholly inside it, also when it starts on a group
   const i = await box('Idea').boundingBox(), w = await box('Write a draft').boundingBox(); await page.keyboard.down('Shift'); await page.mouse.move(Math.min(i.x, w.x) - 12, i.y - 12); await page.mouse.down(); await page.mouse.move(Math.max(i.x + i.width, w.x + w.width) + 12, w.y + w.height + 8, { steps: 4 }); assert.ok(await page.isVisible('#area')); await page.mouse.up(); await page.keyboard.up('Shift');
   assert.equal(await chosen.count(), 2); assert.ok(await page.isHidden('#area'));
@@ -190,14 +190,15 @@ test('keyboard shortcuts for help and shapes', async t => {
   assert.equal(await page.locator('.node.step').count(), 1);
   assert.equal(await page.locator('.node.decision').count(), 1);
   assert.equal(await page.locator('.node.terminal').count(), 1);
-  // C cycles colors left-to-right, D toggles solid/dashed, and Ctrl+D duplicates
+  // C cycles colors left-to-right, D cycles line styles (solid -> dashed -> dotted), and Ctrl+D duplicates
   await bg(); await boxes(page).nth(0).click();
   for (const c of ['blue', 'green', 'orange', 'red', 'purple', 'gray']) {
     await key('c'); assert.equal(await page.getAttribute(`[data-color=${c}]`, 'aria-pressed'), 'true');
   }
-  assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'false');
-  await key('d'); assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'true');
-  await key('d'); assert.equal(await page.getAttribute('#f-solid', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'solid');
+  for (const ls of ['dashed', 'dotted', 'solid']) {
+    await key('d'); assert.equal(await page.getAttribute('#f-line', 'data-value'), ls);
+  }
   const beforeDup = await boxes(page).count();
   await key('Control+d');
   assert.equal(await boxes(page).count(), beforeDup + 1);
@@ -236,6 +237,31 @@ test('first Start/End box is named Start and subsequent ones are named End', asy
   await page.click('#panel >> text=Delete');
   await page.click('[data-add=terminal]');
   assert.equal(await page.inputValue('#f-label'), 'Start');
+});
+
+test('Ctrl+click toggles individual boxes and Shift+click selects a bounding range', async t => {
+  const page = await visit(t), chosen = page.locator('.node.sel'), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  await page.click('#example'); await boxes(page).first().waitFor();
+  // Ctrl+click toggles individual boxes without selecting boxes in between
+  await box('Idea').click();
+  await box('Done').click({ modifiers: ['Control'] });
+  assert.equal(await chosen.count(), 2);
+  await box('Idea').click({ modifiers: ['Control'] });
+  assert.equal(await chosen.count(), 1);
+  // Shift+click selects everything inside the bounding box between anchor and target (including boxes in between, excluding enclosing group)
+  await box('Idea').click();
+  await box('Ready?').click({ modifiers: ['Shift'] });
+  const picked1 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked1.sort(), ['Idea', 'Ready?', 'Review', 'Write a draft']);
+  // Adjusting range with a second Shift+click keeps the same anchor (Idea)
+  await box('Write a draft').click({ modifiers: ['Shift'] });
+  const picked2 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked2.sort(), ['Idea', 'Write a draft']);
+  // 2D quadrant range: Idea (top-left) to Make changes (mid-right) grabs everything in that rectangle, not Publish/Done below
+  await box('Idea').click();
+  await box('Make changes').click({ modifiers: ['Shift'] });
+  const picked3 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked3.sort(), ['Idea', 'Make changes', 'Ready?', 'Review', 'Write a draft']);
 });
 
 test('group selected boxes with button or Ctrl+G', async t => {
@@ -292,4 +318,95 @@ test('group selected boxes with button or Ctrl+G', async t => {
   await existingGroup.click({ position: { x: 10, y: 10 } });
   await page.click('#panel >> text=Ungroup');
   assert.equal(await boxes(page).count(), initialCount - 1);
+});
+
+test('branch connected steps with Ctrl+Arrow and Enter', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k);
+  await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  // Start from a terminal box, name it and press Enter to return to canvas
+  await page.click('[data-add=terminal]'); await name(page, 'Begin');
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  // Ctrl+ArrowDown creates a connected Step below without auto-focusing #f-label
+  await key('Control+ArrowDown');
+  assert.equal(await page.locator('.node.step').count(), 1);
+  assert.equal(await lines(page).count(), 1);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  const startBox = await page.locator('.node.terminal').boundingBox(), step1 = await page.locator('.node.step').first().boundingBox();
+  assert.ok(step1.y > startBox.y + startBox.height + 40);
+  // Press Enter to edit its text, type, press Enter to commit and return to canvas
+  await key('Enter'); assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  await page.keyboard.type('First step'); await key('Enter');
+  assert.equal(await page.locator('.node.step', { hasText: 'First step' }).count(), 1);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  // Chain right with Ctrl+ArrowRight, then morph to Decision with 2 and back to Step with 1
+  await key('Control+ArrowRight');
+  assert.equal(await page.locator('.node.step').count(), 2);
+  assert.equal(await lines(page).count(), 2);
+  await key('2'); assert.equal(await page.locator('.node.decision').count(), 1);
+  await key('1'); assert.equal(await page.locator('.node.step').count(), 2);
+  const step2 = await page.locator('.node.step').nth(1).boundingBox();
+  assert.ok(step2.x > step1.x + step1.width + 40);
+  // Click back on Begin and branch down again: nudges beside First step, and Enter edits the new box
+  await page.locator('.node.terminal').click(); await key('Control+ArrowDown');
+  assert.equal(await page.locator('.node.step').count(), 3);
+  assert.equal(await lines(page).count(), 3);
+  await key('Enter'); await page.keyboard.type('Alt step'); await key('Enter');
+  assert.equal(await page.locator('.node.step', { hasText: 'Alt step' }).count(), 1);
+  const altBox = await page.locator('.node.step', { hasText: 'Alt step' }).boundingBox();
+  assert.ok(altBox.x > step1.x + step1.width);
+  // Undo rename, then single undo removes both box and connecting line
+  await key('Control+z'); await key('Control+z');
+  assert.equal(await page.locator('.node.step').count(), 2);
+  assert.equal(await lines(page).count(), 2);
+  // Branching from a decision also creates a step; branching from a group does nothing
+  await page.click('[data-add=decision]'); await name(page, 'Check?');
+  await key('Control+ArrowLeft');
+  assert.equal(await page.locator('.node.step').count(), 3);
+  assert.equal(await lines(page).count(), 3);
+  await page.click('[data-add=group]'); await key('Enter');
+  const countBefore = await boxes(page).count();
+  await key('Control+ArrowDown');
+  assert.equal(await boxes(page).count(), countBefore);
+});
+
+test('line style dropdown for single and mixed selections', async t => {
+  const page = await visit(t), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  const pickLine = async v => { await page.click('#f-line'); await page.click(`#f-line-menu [data-value=${v}]`) };
+  await page.click('#example'); await boxes(page).first().waitFor();
+  await box('Idea').click();
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'solid');
+  assert.equal(await page.locator('#f-line svg line').count(), 1);
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-dasharray'), '2 5');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-linecap'), 'round');
+  await pickLine('dashed'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dashed');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-dasharray'), '7 5');
+  // Selecting a dashed box and a solid box shows Mixed (''), and choosing Dotted updates both
+  await box('Write a draft').click({ modifiers: ['Control'] });
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), '');
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  await page.click('#undo'); assert.equal(await page.getAttribute('#f-line', 'data-value'), '');
+  // Works on connecting lines too
+  await lines(page).first().click({ force: true });
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  assert.equal(await page.locator('#wires g').first().locator('path').nth(1).getAttribute('stroke-dasharray'), '2 6');
+});
+
+test('grouping, branching, ranges and the Line menu in less usual cases', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k), box = text => page.locator('.node:not(.group)', { hasText: text }).first(), chosen = page.locator('.node.sel');
+  await page.click('#example'); await boxes(page).first().waitFor();
+  // A group made from everything inside another group stays inside it, so the outer one still moves them all
+  for (const label of ['Outer', 'Inner']) { await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Control'] }); await key('Control+g'); await name(page, label) }
+  const before = await box('Idea').boundingBox(); await key('Control+Shift+g'); await page.locator('.node.group', { hasText: 'Outer' }).click({ position: { x: 10, y: 10 } });
+  await key('Shift+ArrowLeft'); assert.ok((await box('Idea').boundingBox()).x < before.x);
+  // Holding Ctrl and an arrow adds one step, not a row of them
+  const n = await boxes(page).count(); await box('Done').click(); await page.keyboard.down('Control'); for (let i = 0; i < 4; i++) await page.keyboard.down('ArrowDown'); await page.keyboard.up('ArrowDown'); await page.keyboard.up('Control');
+  assert.equal(await boxes(page).count(), n + 1);
+  // After a copy, Shift and click measures from the copy
+  await box('Publish').click(); await key('Control+d'); await key('Escape'); for (let i = 0; i < 3; i++) await key('Shift+ArrowRight');
+  const copy = await chosen.getAttribute('data-id'); await box('Done').click({ modifiers: ['Shift'] });
+  assert.ok((await chosen.evaluateAll(l => l.map(e => e.dataset.id))).includes(copy));
+  // The Line menu works from the keyboard as soon as it opens
+  await key('Escape'); await page.click('#fit'); await box('Idea').click(); await page.focus('#f-line'); await key('Enter'); await key('ArrowDown'); await key('Enter');
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dashed');
 });

@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 export const VERSION = 1;
 export const KINDS = ['step', 'decision', 'terminal', 'group'];
 export const COLORS = ['gray', 'blue', 'green', 'orange', 'red', 'purple'];
-const ARROWS = ['end', 'both', 'none'], PATHS = ['auto', 'left', 'right'];
+const ARROWS = ['end', 'both', 'none'], PATHS = ['auto', 'left', 'right'], LINES = ['solid', 'dashed', 'dotted'];
 const MAX_ITEMS = 5000;
 
 export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status } }
@@ -31,20 +31,23 @@ function number(v, min, max, what) {
 }
 const itemId = (v, what) => { if (typeof v !== 'string' || !ITEM_ID.test(v)) throw new Bad(`${what} is not valid.`); return v };
 
+const lineStyle = d => d.line !== undefined ? pick(d.line, LINES, 'A line style') : d.dashed === true ? 'dashed' : 'solid';
 function cleanNode(d) {
   if (!isObject(d)) throw new Bad('A box is not valid.');
+  const line = lineStyle(d);
   return {
     kind: pick(d.kind, KINDS, 'A shape'), label: text(d.label, 300, 'A name'), sub: text(d.sub, 600, 'A detail'),
-    color: pick(d.color, COLORS, 'A color'), dashed: d.dashed === true, parent: d.parent ? itemId(d.parent, 'A group reference') : '',
+    color: pick(d.color, COLORS, 'A color'), dashed: line === 'dashed', line, parent: d.parent ? itemId(d.parent, 'A group reference') : '',
     x: number(d.x, -1e6, 1e6, 'A position'), y: number(d.y, -1e6, 1e6, 'A position'),
     w: number(d.w, 80, 1e4, 'A width'), h: number(d.h, 40, 1e4, 'A height')
   };
 }
 function cleanLink(d) {
   if (!isObject(d)) throw new Bad('A line is not valid.');
+  const line = lineStyle(d);
   return {
     a: itemId(d.a, 'The start of a line'), b: itemId(d.b, 'The end of a line'), label: text(d.label, 300, 'A label'),
-    color: pick(d.color, COLORS, 'A color'), dashed: d.dashed === true,
+    color: pick(d.color, COLORS, 'A color'), dashed: line === 'dashed', line,
     arrow: pick(d.arrow, ARROWS, 'An arrow'), path: pick(d.path, PATHS, 'A path')
   };
 }
