@@ -202,4 +202,20 @@ test('keyboard shortcuts for help and shapes', async t => {
   await key('Control+d');
   assert.equal(await boxes(page).count(), beforeDup + 1);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  // A second Ctrl+D right away still duplicates (and is prevented) even while #f-label is focused
+  await key('Control+d');
+  assert.equal(await boxes(page).count(), beforeDup + 2);
+  // Ctrl+D is ignored while a dialog is open
+  await key('Escape'); await key('/'); await page.locator('#help[open]').waitFor();
+  await key('Control+d');
+  assert.equal(await boxes(page).count(), beforeDup + 2);
+  await key('/'); await page.locator('#help').waitFor({ state: 'hidden' });
+  // Escape cancels Connect to… on the first press even when focus is on the panel button
+  await boxes(page).last().click();
+  await page.click('#panel >> text=Connect to…');
+  assert.ok((await page.locator('#stage').getAttribute('class')).includes('link'));
+  assert.match(await page.innerText('#hint'), /Escape/);
+  await key('Escape');
+  assert.ok(!(await page.locator('#stage').getAttribute('class'))?.includes('link'));
+  assert.equal(await page.innerText('#hint'), '');
 });

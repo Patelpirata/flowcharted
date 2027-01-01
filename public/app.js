@@ -127,7 +127,7 @@ function fillPanel() {
   else field(isNode ? 'Name' : 'Label', 'label');
   if (isNode && !several) { field('Detail', 'sub'); field('Shape', 'kind', KIND) }
   const colors = document.createElement('div'); colors.className = 'swatches'; colors.setAttribute('role', 'group'); colors.setAttribute('aria-label', 'Color');
-  for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = `${c} (C)`; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set('color', c); colors.append(b) }
+  for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = c; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set('color', c); colors.append(b) }
   panel.append(colors);
   row(['Solid', () => set('dashed', false), 'f-solid', 'Toggle solid/dashed (D)'], ['Dashed', () => set('dashed', true), 'f-dashed', 'Toggle solid/dashed (D)']);
   if (several) row(['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
@@ -310,12 +310,12 @@ addEventListener('keydown', e => {
     if ($('help').open) { e.preventDefault(); $('help').close(); return }
     if (!busy(e)) { e.preventDefault(); openHelp(); return }
   }
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (mod && !e.shiftKey && !e.altKey && key === 'd' && chart && !document.querySelector('dialog[open]')) { e.preventDefault(); if (selected().length) duplicate(); return }
   if (busy(e)) return;
   if (e.key === 'Escape') { endLink(); select(null); return }
-  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
   if (mod && key === 'a') { e.preventDefault(); selectBoxes(all('nodes').map(x => x[0])); return }
-  if (mod && !e.shiftKey && !e.altKey && key === 'd') { e.preventDefault(); if (selected().length) duplicate(); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); toggleDashed(); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'c' && (sel || picked.size)) { e.preventDefault(); cycleColor(); return }
   const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
@@ -328,7 +328,7 @@ addEventListener('keydown', e => {
   if (m && selected().length) { e.preventDefault(); const before = spots(whole(selected())); shift(before, ...m); land(before) }
 });
 panel.addEventListener('submit', e => { e.preventDefault(); flush() });
-panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.activeElement?.blur() } });
+panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() } });
 addEventListener('keydown', e => { const key = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase(), act = { s: saveNow, p: print }[key]; if (act) { e.preventDefault(); if (!document.querySelector('dialog[open]')) act() } });
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => add(b.dataset.add);
 $('tidy').onclick = tidy; $('undo').onclick = undo; $('redo').onclick = redo; $('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit;
