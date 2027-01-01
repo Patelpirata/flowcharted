@@ -162,9 +162,13 @@ function put(n) {
   n.parent = home(null, n); const id = uid(); commit([['nodes/' + id, n]]); select('nodes/' + id); edit();
 }
 const edit = () => { $('f-label')?.focus(); $('f-label')?.select() };
+function terminalLabel() {
+  const list = all('nodes').map(x => x[1]).filter(n => n.kind === 'terminal');
+  return !list.length || list.every(n => n.label.trim().toLowerCase() === 'end') ? 'Start' : 'End';
+}
 function add(kind, pos) {
   flush(); const [w, h] = SIZE[kind], [px, py] = pos ?? [clear() / 2, stage.clientHeight / 3];
-  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: 'Start', group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
+  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: terminalLabel(), group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
 }
 function setKind(kind) {
   flush();

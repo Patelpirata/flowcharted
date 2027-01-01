@@ -219,3 +219,21 @@ test('keyboard shortcuts for help and shapes', async t => {
   assert.ok(!(await page.locator('#stage').getAttribute('class'))?.includes('link'));
   assert.equal(await page.innerText('#hint'), '');
 });
+
+test('first Start/End box is named Start and subsequent ones are named End', async t => {
+  const page = await visit(t); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  await page.click('[data-add=terminal]');
+  assert.equal(await page.inputValue('#f-label'), 'Start');
+  assert.equal(await boxes(page).nth(0).locator('b').innerText(), 'Start');
+  await page.click('[data-add=terminal]');
+  assert.equal(await page.inputValue('#f-label'), 'End');
+  assert.equal(await boxes(page).nth(1).locator('b').innerText(), 'End');
+  // A third terminal still defaults to End while Start exists
+  await page.click('[data-add=terminal]');
+  assert.equal(await page.inputValue('#f-label'), 'End');
+  // Deleting Start while only End(s) remain brings the next default back to Start
+  await boxes(page).filter({ hasText: 'Start' }).click();
+  await page.click('#panel >> text=Delete');
+  await page.click('[data-add=terminal]');
+  assert.equal(await page.inputValue('#f-label'), 'Start');
+});
