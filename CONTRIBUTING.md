@@ -2,6 +2,8 @@
 
 Flowcharted aims to be simple to deploy, build and use, so small changes are the most welcome. There is no build step, and the app itself uses no third-party packages. Only the desktop version needs any: [Electron](https://www.electronjs.org/) for its window, and electron-builder to pack it.
 
+Before you start, read [CLAUDE.md](CLAUDE.md). It lists the project's tenets, what to leave for last, and what makes a good pull request.
+
 ## Files
 
 | File | What it does |
