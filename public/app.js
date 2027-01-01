@@ -122,22 +122,22 @@ function fillPanel() {
     if (!options) e.maxLength = key === 'sub' ? 600 : 300; e.value = it[key];
     e.addEventListener('change', () => { const c = items.get(mine); if (c) commit([[mine, { ...c, [key]: e.value }]]) }); panel.append(l);
   };
-  const row = (...list) => { const r = document.createElement('div'); r.className = 'row'; for (const [t, f, id] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (id) b.id = id; b.onclick = f; r.append(b) } panel.append(r) };
+  const row = (...list) => { const r = document.createElement('div'); r.className = 'row'; for (const [t, f, id, tip] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (id) b.id = id; if (tip) b.title = tip; b.onclick = f; r.append(b) } panel.append(r) };
   if (several) { const b = document.createElement('b'); b.id = 'count'; b.textContent = `${picked.size} boxes selected`; panel.append(b) }
   else field(isNode ? 'Name' : 'Label', 'label');
   if (isNode && !several) { field('Detail', 'sub'); field('Shape', 'kind', KIND) }
   const colors = document.createElement('div'); colors.className = 'swatches'; colors.setAttribute('role', 'group'); colors.setAttribute('aria-label', 'Color');
   for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = c; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set('color', c); colors.append(b) }
   panel.append(colors);
-  row(['Solid', () => set('dashed', false), 'f-solid'], ['Dashed', () => set('dashed', true), 'f-dashed']);
-  if (several) row(['Duplicate', duplicate]);
-  else if (isNode) row(['Connect to…', startLink], ['Duplicate', duplicate]);
+  row(['Solid', () => set('dashed', false), 'f-solid', 'Toggle solid/dashed (D)'], ['Dashed', () => set('dashed', true), 'f-dashed', 'Toggle solid/dashed (D)']);
+  if (several) row(['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
+  else if (isNode) row(['Connect to…', startLink], ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
   else {
     field('Arrow', 'arrow', [['end', 'At the end'], ['both', 'At both ends'], ['none', 'None']]);
     field('Path', 'path', [['auto', 'Shortest'], ['right', 'Around the right'], ['left', 'Around the left']]);
     row(['Reverse', () => { flush(); const c = items.get(sel); commit([[sel, { ...c, a: c.b, b: c.a }]]) }]);
   }
-  row(['Delete', () => remove()], ['Done', () => select(null)]); marks(it);
+  row(['Delete', () => remove(), null, 'Delete (Del)'], ['Done', () => select(null), null, 'Done (Esc)']); marks(it);
 }
 // The color and outline that all selected boxes share, if they do.
 function alike() { const list = selected().map(node), same = k => list.every(n => n[k] === list[0][k]) ? list[0][k] : null; return { color: same('color'), dashed: same('dashed') } }
@@ -146,7 +146,7 @@ function marks(it) {
   for (const b of panel.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed', b.dataset.color === it.color);
 }
 function flush() { const a = document.activeElement; if (a?.tagName === 'INPUT' && (panel.contains(a) || a === $('name'))) a.blur() }
-function select(k) { flush(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
+function select(k) { flush(); if (!k && document.activeElement?.closest?.('.node')) document.activeElement.blur(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
 function selectBoxes(ids) { flush(); sel = null; picked = new Set(ids); prune(); draw(); fillPanel() }
 const toggle = id => { const now = selected(); selectBoxes(now.includes(id) ? now.filter(i => i !== id) : [...now, id]) };
 function remove(ids = selected()) {
@@ -162,9 +162,33 @@ function put(n) {
   n.parent = home(null, n); const id = uid(); commit([['nodes/' + id, n]]); select('nodes/' + id); edit();
 }
 const edit = () => { $('f-label')?.focus(); $('f-label')?.select() };
-function add(kind) {
-  flush(); const [w, h] = SIZE[kind];
-  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: 'Start', group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((clear() / 2 - view.x) / view.k - w / 2, w), y: snap((stage.clientHeight / 3 - view.y) / view.k - h / 2, h), w, h });
+function add(kind, pos) {
+  flush(); const [w, h] = SIZE[kind], [px, py] = pos ?? [clear() / 2, stage.clientHeight / 3];
+  put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: 'Start', group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
+}
+function setKind(kind) {
+  flush();
+  const changes = selected().flatMap(i => {
+    const n = node(i); if (!n || n.kind === 'group' || n.kind === kind) return [];
+    const [ow, oh] = SIZE[n.kind], [nw, nh] = SIZE[kind], resize = n.w === ow && n.h === oh;
+    const w = resize ? nw : n.w, h = resize ? nh : n.h;
+    return [['nodes/' + i, { ...n, kind, w, h, x: resize ? snap(n.x + (n.w - w) / 2, w) : n.x, y: resize ? snap(n.y + (n.h - h) / 2, h) : n.y }]];
+  });
+  if (changes.length) commit(changes);
+}
+function toggleDashed() {
+  flush();
+  const keys = (picked.size ? selected().map(i => 'nodes/' + i) : sel ? [sel] : []).filter(k => items.has(k));
+  if (!keys.length) return;
+  const dashed = !keys.every(k => items.get(k).dashed);
+  commit(keys.map(k => [k, { ...items.get(k), dashed }]));
+}
+function cycleColor() {
+  flush();
+  const keys = (picked.size ? selected().map(i => 'nodes/' + i) : sel ? [sel] : []).filter(k => items.has(k));
+  if (!keys.length) return;
+  const order = Object.keys(PALETTE), next = order[(order.indexOf(items.get(keys[0]).color) + 1) % order.length];
+  commit(keys.map(k => [k, { ...items.get(k), color: next }]));
 }
 function tidy() {
   flush(); if (!all('nodes').length) return; const { boxes, paths } = arrange(new Map(all('nodes')), new Map(all('links')));
@@ -233,11 +257,12 @@ function land(before) {
 const spots = ids => new Map(ids.map(i => ['nodes/' + i, node(i)]));
 
 /* ---- pointer and keys ---- */
-const pts = new Map(); let pinch = null;
+const pts = new Map(); let pinch = null, cursor = null;
 const at = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] };
 const spread = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } };
 function revert() { for (const [k, v] of drag?.before ?? []) items.set(k, v); drag = null; $('area').hidden = true; draw() }
 stage.addEventListener('pointerdown', e => {
+  cursor = at(e);
   if (e.button || !chart) return; flush(); pts.set(e.pointerId, at(e)); stage.setPointerCapture(e.pointerId);
   if (pts.size === 2) { revert(); pinch = spread(); return } if (pts.size > 2) return;
   const el = e.target.closest('.node'), link = e.target.dataset?.link, [px, py] = at(e);
@@ -248,6 +273,7 @@ stage.addEventListener('pointerdown', e => {
   drag = { mode: 'pan', px, py, x: view.x, y: view.y, moved: false }; stage.classList.add('pan');
 });
 stage.addEventListener('pointermove', e => {
+  cursor = at(e);
   if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, at(e));
   if (pinch && pts.size === 2) { const n = spread(); view.x += n.m[0] - pinch.m[0]; view.y += n.m[1] - pinch.m[1]; zoom(n.d / (pinch.d || 1), ...n.m); pinch = n; return }
   if (!drag || drag.mode === 'none') return; const [px, py] = at(e), dx = px - drag.px, dy = py - drag.py;
@@ -276,14 +302,24 @@ function up(e) {
   if (!picked.has(d.id)) select(k);
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+stage.addEventListener('pointerleave', () => { cursor = null });
 stage.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = at(e); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .01), x, y); else { view.x -= e.deltaX; view.y -= e.deltaY; place() } }, { passive: false });
 stage.addEventListener('dblclick', e => { if (!e.shiftKey && document.elementFromPoint(e.clientX, e.clientY)?.closest('.node, .hit') && sel) edit() });
 addEventListener('keydown', e => {
+  if ((e.key === '/' || e.key === '?') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if ($('help').open) { e.preventDefault(); $('help').close(); return }
+    if (!busy(e)) { e.preventDefault(); openHelp(); return }
+  }
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (mod && !e.shiftKey && !e.altKey && key === 'd' && chart && !document.querySelector('dialog[open]')) { e.preventDefault(); if (selected().length) duplicate(); return }
   if (busy(e)) return;
   if (e.key === 'Escape') { endLink(); select(null); return }
-  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
   if (mod && key === 'a') { e.preventDefault(); selectBoxes(all('nodes').map(x => x[0])); return }
+  if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); toggleDashed(); return }
+  if (!mod && !e.altKey && !e.shiftKey && key === 'c' && (sel || picked.size)) { e.preventDefault(); cycleColor(); return }
+  const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
+  if (shape) { e.preventDefault(); selected().length ? setKind(shape) : add(shape, cursor); return }
   const el = e.target.closest?.('.node');
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
   if (!sel && !picked.size || e.target.closest?.('button')) return;
@@ -292,6 +328,7 @@ addEventListener('keydown', e => {
   if (m && selected().length) { e.preventDefault(); const before = spots(whole(selected())); shift(before, ...m); land(before) }
 });
 panel.addEventListener('submit', e => { e.preventDefault(); flush() });
+panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() } });
 addEventListener('keydown', e => { const key = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase(), act = { s: saveNow, p: print }[key]; if (act) { e.preventDefault(); if (!document.querySelector('dialog[open]')) act() } });
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => add(b.dataset.add);
 $('tidy').onclick = tidy; $('undo').onclick = undo; $('redo').onclick = redo; $('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit;
@@ -425,7 +462,8 @@ $('info').onclick = async () => {
 $('info-form').onsubmit = async e => { e.preventDefault(); meta.description = $('description').value; if (await settled()) $('info-box').close(); else { $('info-message').className = 'bad'; $('info-message').textContent = 'Not saved yet. Trying again…' } };
 $('settings-button').onclick = () => { flush(); $('set-snap').checked = settings.snap; $('set-theme').value = settings.theme; $('set-format').value = settings.format; $('settings').showModal() };
 $('settings').onchange = () => { settings.snap = $('set-snap').checked; settings.theme = $('set-theme').value; settings.format = $('set-format').value; theme(); try { localStorage.setItem('settings', JSON.stringify(settings)) } catch { /* lasts until the page closes */ } };
-$('help-button').onclick = () => { flush(); $('help').showModal(); call('GET', 'version').then(v => { $('version').textContent = v.version }, () => {}) };
+function openHelp() { flush(); $('help').showModal(); call('GET', 'version').then(v => { $('version').textContent = v.version }, () => {}) }
+$('help-button').onclick = openHelp;
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 
 const saverSays = text => { $('saver-message').textContent = text; $('saver-message').className = 'bad' };
