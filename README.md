@@ -2,6 +2,8 @@
 
 A simple flow chart editor that runs in one container, or as an app on your computer, and keeps your charts in your own filesystem. No accounts, no cloud, no outside connections. Simple. 
 
+[Demo Site](https://elpirata.dev/flowcharted/demo/)
+
 ![A flow chart open in Flowcharted, with tabs along the top and the toolbox at the right](docs/screenshot.png)
 
 ## Features
