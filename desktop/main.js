@@ -58,6 +58,7 @@ else {
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
     pipe = makePipe(); Object.assign(process.env, { PORT: pipe, DATA_DIR: data }); await import('../server.js');
+    session.defaultSession.setSpellCheckerLanguages([]); // else Electron downloads a word list at startup, even with the spelling checker off
     protocol.handle('flowcharted', answer); Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
     session.defaultSession.setPermissionRequestHandler((page, what, reply) => reply(false));
     // Without a set path, Electron asks where to save. Start in Downloads, then in the folder used last.
