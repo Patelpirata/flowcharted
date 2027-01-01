@@ -107,6 +107,10 @@ Flowcharted is developed with AI. Drafts of code, basic testing, and documentati
 
 There is no build step, and the app itself uses no third-party packages. The desktop version adds [Electron](https://www.electronjs.org/), which supplies its window. [CONTRIBUTING.md](CONTRIBUTING.md) explains the files and how to run the tests.
 
+## Thanks
+
+Thank you to Greg ([@gsmalleus](https://github.com/gsmalleus)) for many fixes to the interface.
+
 ## License
 
 MIT. The bundled Figtree font is under the SIL Open Font License, in `public/figtree-LICENSE.txt`.
