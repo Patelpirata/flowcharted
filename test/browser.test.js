@@ -103,13 +103,13 @@ test('tidy up, info, settings and print', async t => {
 test('select several boxes, copy, cut and paste', async t => {
   const page = await visit(t), chosen = page.locator('.node.sel'), spots = () => boxes(page).evaluateAll(l => l.map(e => [e.textContent, parseFloat(e.style.left), parseFloat(e.style.top)])), key = k => page.keyboard.press(k), bg = () => page.mouse.click(40, 500);
   await page.click('#example'); await boxes(page).first().waitFor(); const n = await boxes(page).count(), m = await lines(page).count(), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
-  // Shift and click, then move both together
-  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 2); assert.match(await page.innerText('#panel'), /2 boxes selected/);
+  // Ctrl and click, then move both together
+  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Control'] }); assert.equal(await chosen.count(), 2); assert.match(await page.innerText('#panel'), /2 boxes selected/);
   const a = await spots(); await drag(page, box('Idea'), -150, 0); const b = await spots(), moved = b.map((p, i) => [p[1] - a[i][1], p[2] - a[i][2]]).filter(d => d[0] || d[1]);
   assert.equal(moved.length, 2); assert.deepEqual(moved[0], moved[1]); assert.ok(moved[0][0] < 0); assert.equal(await chosen.count(), 2);
   await page.click('#undo'); assert.deepEqual(await spots(), a);
   await page.click('[data-color=red]'); await page.click('#f-dashed'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
-  await box('Idea').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
+  await box('Idea').click({ modifiers: ['Control'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
   // An area takes only the boxes wholly inside it, also when it starts on a group
   const i = await box('Idea').boundingBox(), w = await box('Write a draft').boundingBox(); await page.keyboard.down('Shift'); await page.mouse.move(Math.min(i.x, w.x) - 12, i.y - 12); await page.mouse.down(); await page.mouse.move(Math.max(i.x + i.width, w.x + w.width) + 12, w.y + w.height + 8, { steps: 4 }); assert.ok(await page.isVisible('#area')); await page.mouse.up(); await page.keyboard.up('Shift');
   assert.equal(await chosen.count(), 2); assert.ok(await page.isHidden('#area'));
@@ -236,4 +236,29 @@ test('first Start/End box is named Start and subsequent ones are named End', asy
   await page.click('#panel >> text=Delete');
   await page.click('[data-add=terminal]');
   assert.equal(await page.inputValue('#f-label'), 'Start');
+});
+
+test('Ctrl+click toggles individual boxes and Shift+click selects a bounding range', async t => {
+  const page = await visit(t), chosen = page.locator('.node.sel'), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  await page.click('#example'); await boxes(page).first().waitFor();
+  // Ctrl+click toggles individual boxes without selecting boxes in between
+  await box('Idea').click();
+  await box('Done').click({ modifiers: ['Control'] });
+  assert.equal(await chosen.count(), 2);
+  await box('Idea').click({ modifiers: ['Control'] });
+  assert.equal(await chosen.count(), 1);
+  // Shift+click selects everything inside the bounding box between anchor and target (including boxes in between, excluding enclosing group)
+  await box('Idea').click();
+  await box('Ready?').click({ modifiers: ['Shift'] });
+  const picked1 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked1.sort(), ['Idea', 'Ready?', 'Review', 'Write a draft']);
+  // Adjusting range with a second Shift+click keeps the same anchor (Idea)
+  await box('Write a draft').click({ modifiers: ['Shift'] });
+  const picked2 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked2.sort(), ['Idea', 'Write a draft']);
+  // 2D quadrant range: Idea (top-left) to Make changes (mid-right) grabs everything in that rectangle, not Publish/Done below
+  await box('Idea').click();
+  await box('Make changes').click({ modifiers: ['Shift'] });
+  const picked3 = await chosen.locator('b').allInnerTexts();
+  assert.deepEqual(picked3.sort(), ['Idea', 'Make changes', 'Ready?', 'Review', 'Write a draft']);
 });

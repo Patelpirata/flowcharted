@@ -5,7 +5,7 @@ import { arrange } from './layout.js';
 const $ = id => document.getElementById(id), stage = $('stage'), world = $('world'), box = $('nodes'), wires = $('wires'), panel = $('panel');
 const items = new Map(), els = new Map();                      // key: 'nodes/id' or 'links/id'
 let tabs = [], chart = null;                                   // open charts, and the one on screen: {id, name, rev, past, future, view}
-let sel = null, picked = new Set(), linking = null, view = { x: 20, y: 20, k: 1 }, past = [], future = [], drag = null; // sel: the one selected item. picked: the ids of the boxes when several are selected
+let sel = null, picked = new Set(), anchor = null, linking = null, view = { x: 20, y: 20, k: 1 }, past = [], future = [], drag = null; // sel: the one selected item. picked: the ids of the boxes when several are selected
 const node = id => items.get('nodes/' + id);
 const all = set => [...items].filter(([k]) => k.startsWith(set + '/')).map(([k, v]) => [k.slice(set.length + 1), v]);
 const ups = id => { const out = []; for (let p = node(id)?.parent; p && p !== id && !out.includes(p) && node(p); p = node(p).parent) out.push(p); return out }; // the groups around a box
@@ -71,6 +71,7 @@ function apply(step, i) {
 }
 function prune() { // forgets selected items that no longer exist
   if (sel && !items.has(sel)) sel = null;
+  if (anchor && !node(anchor)) anchor = null;
   for (const i of picked) if (!node(i)) picked.delete(i);
   if (picked.size === 1) { sel = 'nodes/' + [...picked][0]; picked.clear() }
 }
@@ -146,9 +147,28 @@ function marks(it) {
   for (const b of panel.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed', b.dataset.color === it.color);
 }
 function flush() { const a = document.activeElement; if (a?.tagName === 'INPUT' && (panel.contains(a) || a === $('name'))) a.blur() }
-function select(k) { flush(); if (!k && document.activeElement?.closest?.('.node')) document.activeElement.blur(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
+function select(k) { flush(); anchor = k?.startsWith('nodes/') ? k.slice(6) : null; if (!k && document.activeElement?.closest?.('.node')) document.activeElement.blur(); if (sel === k && !picked.size) return; sel = k; picked.clear(); draw(); fillPanel() }
 function selectBoxes(ids) { flush(); sel = null; picked = new Set(ids); prune(); draw(); fillPanel() }
-const toggle = id => { const now = selected(); selectBoxes(now.includes(id) ? now.filter(i => i !== id) : [...now, id]) };
+const toggle = id => {
+  const now = selected(), has = now.includes(id), next = has ? now.filter(i => i !== id) : [...now, id];
+  anchor = has ? (anchor === id ? next.at(-1) ?? null : anchor) : id;
+  selectBoxes(next);
+};
+function selectRange(id, additive) {
+  const startId = anchor && node(anchor) ? anchor : selected()[0];
+  const from = startId && node(startId), to = node(id);
+  if (!to) return;
+  if (!from) { select('nodes/' + id); return }
+  const x1 = Math.min(from.x, to.x), y1 = Math.min(from.y, to.y);
+  const x2 = Math.max(from.x + from.w, to.x + to.w), y2 = Math.max(from.y + from.h, to.y + to.h);
+  const inBox = all('nodes').filter(([i, n]) => {
+    if (i === startId || i === id) return true;
+    if (n.kind === 'group') return n.x >= x1 && n.y >= y1 && n.x + n.w <= x2 && n.y + n.h <= y2;
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    return cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2;
+  }).map(x => x[0]);
+  selectBoxes(additive ? [...selected(), ...inBox] : inBox);
+}
 function remove(ids = selected()) {
   if (sel?.startsWith('links/')) return commit([[sel, null]]);
   const out = new Set(ids);
@@ -271,7 +291,7 @@ stage.addEventListener('pointerdown', e => {
   if (pts.size === 2) { revert(); pinch = spread(); return } if (pts.size > 2) return;
   const el = e.target.closest('.node'), link = e.target.dataset?.link, [px, py] = at(e);
   if (linking && el) { finishLink(el.dataset.id); drag = { mode: 'none' }; return }
-  if (e.shiftKey || e.ctrlKey || e.metaKey) { drag = { mode: 'area', id: el?.dataset.id, px, py, moved: false }; return }
+  if (e.shiftKey || e.ctrlKey || e.metaKey) { drag = { mode: 'area', id: el?.dataset.id, px, py, moved: false, shift: e.shiftKey, mod: e.ctrlKey || e.metaKey }; return }
   if (link) { select('links/' + link); drag = { mode: 'none' }; return }
   if (el) { const id = el.dataset.id, size = e.target.tagName === 'I', ids = size ? [id] : whole(picked.has(id) ? selected() : [id]); drag = { mode: size ? 'size' : 'move', id, px, py, before: spots(ids), moved: false }; return }
   drag = { mode: 'pan', px, py, x: view.x, y: view.y, moved: false }; stage.classList.add('pan');
@@ -297,7 +317,7 @@ function up(e) {
   drag = null; if (!d || d.mode === 'none') return;
   if (d.mode === 'pan') { if (!d.moved) { endLink(); select(null) } return }
   if (d.mode === 'area') {
-    $('area').hidden = true; if (!d.moved) { if (d.id) toggle(d.id); return }
+    $('area').hidden = true; if (!d.moved) { if (d.id) d.shift ? selectRange(d.id, d.mod) : toggle(d.id); return }
     const [px, py] = at(e), x1 = (Math.min(px, d.px) - view.x) / view.k, y1 = (Math.min(py, d.py) - view.y) / view.k, x2 = (Math.max(px, d.px) - view.x) / view.k, y2 = (Math.max(py, d.py) - view.y) / view.k;
     return selectBoxes([...selected(), ...all('nodes').filter(([, n]) => n.x >= x1 && n.y >= y1 && n.x + n.w <= x2 && n.y + n.h <= y2).map(n => n[0])]);
   }
@@ -325,7 +345,7 @@ addEventListener('keydown', e => {
   const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
   if (shape) { e.preventDefault(); selected().length ? setKind(shape) : add(shape, cursor); return }
   const el = e.target.closest?.('.node');
-  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
+  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) selectRange(el.dataset.id, mod); else if (mod) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
   if (!sel && !picked.size || e.target.closest?.('button')) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return }
   const s = (settings.snap ? GRID : 8) * (e.shiftKey ? 5 : 1), m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
@@ -360,7 +380,7 @@ function take(c) {
   chart.name = c.name; chart.rev = c.rev; if (document.activeElement !== $('name')) showName();
   prune(); draw(); fillPanel();
 }
-function clearStage() { if (chart) Object.assign(chart, { past, future, view }); chart = null; items.clear(); sel = null; picked.clear(); drag = null; $('area').hidden = true; past = []; future = []; endLink(); history.replaceState(null, '', location.pathname); showName(); say(''); draw(); fillPanel() }
+function clearStage() { if (chart) Object.assign(chart, { past, future, view }); chart = null; items.clear(); sel = null; picked.clear(); anchor = null; drag = null; $('area').hidden = true; past = []; future = []; endLink(); history.replaceState(null, '', location.pathname); showName(); say(''); draw(); fillPanel() }
 const STILL = 'The open chart has changes that are not saved yet. Try again in a moment.';
 let asked = 0;
 async function open(id, keepBox) {
