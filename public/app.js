@@ -130,8 +130,11 @@ function fillPanel() {
   for (const c in PALETTE) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = c; b.title = c; b.setAttribute('aria-label', c); b.style.background = `var(--${c}-fill)`; b.style.borderColor = `var(--${c}-line)`; b.onclick = () => set('color', c); colors.append(b) }
   panel.append(colors);
   row(['Solid', () => set('dashed', false), 'f-solid', 'Toggle solid/dashed (D)'], ['Dashed', () => set('dashed', true), 'f-dashed', 'Toggle solid/dashed (D)']);
-  if (several) row(['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
-  else if (isNode) row(['Connect to…', startLink], ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
+  if (several) row(...(selected().some(i => node(i)?.kind === 'group') ? [['Ungroup', ungroupSelected, null, 'Ungroup (Ctrl+Shift+G)']] : []), ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
+  else if (isNode) {
+    row(['Connect to…', startLink], ['Duplicate', duplicate, null, 'Duplicate (Ctrl+D)']);
+    if (it.kind === 'group') row(['Ungroup', ungroupSelected, null, 'Ungroup (Ctrl+Shift+G)']);
+  }
   else {
     field('Arrow', 'arrow', [['end', 'At the end'], ['both', 'At both ends'], ['none', 'None']]);
     field('Path', 'path', [['auto', 'Shortest'], ['right', 'Around the right'], ['left', 'Around the left']]);
@@ -169,6 +172,29 @@ function terminalLabel() {
 function add(kind, pos) {
   flush(); const [w, h] = SIZE[kind], [px, py] = pos ?? [clear() / 2, stage.clientHeight / 3];
   put({ kind, label: { step: 'New step', decision: 'Yes or no?', terminal: terminalLabel(), group: 'New group' }[kind], sub: '', color: 'gray', dashed: false, parent: '', x: snap((px - view.x) / view.k - w / 2, w), y: snap((py - view.y) / view.k - h / 2, h), w, h });
+}
+function groupSelected(pos) {
+  flush(); const top = selected(); if (!top.length) return add('group', pos);
+  if (top.length === 1 && node(top[0])?.kind === 'group') return;
+  const allIds = whole(top), idSet = new Set(allIds), b = bounds(allIds.map(node));
+  const pad = GRID, topPad = 48;
+  const x = settings.snap ? Math.floor((b.x - pad) / GRID) * GRID : b.x - pad;
+  const y = settings.snap ? Math.floor((b.y - topPad) / GRID) * GRID : b.y - topPad;
+  const right = settings.snap ? Math.ceil((b.x + b.w + pad) / GRID) * GRID : b.x + b.w + pad;
+  const bottom = settings.snap ? Math.ceil((b.y + b.h + pad) / GRID) * GRID : b.y + b.h + pad;
+  const w = Math.max(160, right - x), h = Math.max(96, bottom - y);
+  const g = { kind: 'group', label: 'New group', sub: '', color: 'gray', dashed: false, parent: '', x, y, w, h };
+  const groups = all('nodes').filter(([i, n]) => n.kind === 'group' && !idSet.has(i));
+  g.parent = home(null, g, groups);
+  const id = uid(), roots = allIds.filter(i => !idSet.has(node(i).parent));
+  commit([['nodes/' + id, g], ...roots.map(i => ['nodes/' + i, { ...node(i), parent: id }])]);
+  select('nodes/' + id); edit();
+}
+function ungroupSelected() {
+  flush(); const gids = selected().filter(i => node(i)?.kind === 'group'); if (!gids.length) return;
+  const out = new Set(gids), freed = all('nodes').filter(([i, n]) => !out.has(i) && out.has(n.parent)).map(x => x[0]);
+  remove(gids);
+  if (freed.length) selectBoxes(freed);
 }
 function setKind(kind) {
   flush();
@@ -316,6 +342,7 @@ addEventListener('keydown', e => {
   }
   const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
   if (mod && !e.shiftKey && !e.altKey && key === 'd' && chart && !document.querySelector('dialog[open]')) { e.preventDefault(); if (selected().length) duplicate(); return }
+  if (mod && !e.altKey && key === 'g' && chart && !document.querySelector('dialog[open]')) { e.preventDefault(); e.shiftKey ? ungroupSelected() : groupSelected(cursor); return }
   if (busy(e)) return;
   if (e.key === 'Escape') { endLink(); select(null); return }
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
@@ -334,7 +361,7 @@ addEventListener('keydown', e => {
 panel.addEventListener('submit', e => { e.preventDefault(); flush() });
 panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() } });
 addEventListener('keydown', e => { const key = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase(), act = { s: saveNow, p: print }[key]; if (act) { e.preventDefault(); if (!document.querySelector('dialog[open]')) act() } });
-for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => add(b.dataset.add);
+for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => b.dataset.add === 'group' && selected().length ? groupSelected() : add(b.dataset.add);
 $('tidy').onclick = tidy; $('undo').onclick = undo; $('redo').onclick = redo; $('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit;
 
 /* ---- opening charts ---- */

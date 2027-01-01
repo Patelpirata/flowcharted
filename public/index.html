@@ -30,7 +30,7 @@
       <button data-add="step" title="Step (1)"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="3" width="24" height="12" rx="2"/></svg>Step</button>
       <button data-add="decision" title="Decision (2)"><svg viewBox="0 0 28 18" aria-hidden="true"><path d="M14 1l12 8-12 8L2 9z"/></svg>Decision</button>
       <button data-add="terminal" title="Start/End (3)"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="3" width="24" height="12" rx="6"/></svg>Start/End</button>
-      <button data-add="group"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="1" width="24" height="16" rx="2" stroke-dasharray="3 2"/></svg>Group</button>
+      <button data-add="group" title="Group (Ctrl+G)"><svg viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="1" width="24" height="16" rx="2" stroke-dasharray="3 2"/></svg>Group</button>
       <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="tidy">Tidy up</button>
     </div>
     <form id="panel" hidden></form>
@@ -109,6 +109,7 @@
     <dt>Shift and click</dt><dd>Select several boxes, one at a time</dd>
     <dt>Shift and drag</dt><dd>Select every box inside an area</dd>
     <dt>Ctrl A</dt><dd>Select all boxes</dd>
+    <dt>Ctrl G, Ctrl Shift G</dt><dd>Group or ungroup the selected boxes</dd>
     <dt>Ctrl C, Ctrl X, Ctrl V</dt><dd>Copy, cut and paste boxes, here or in another tab</dd>
     <dt>Ctrl D</dt><dd>Duplicate the selected boxes</dd>
     <dt>C</dt><dd>Cycle the color of the selected boxes or line</dd>
