@@ -10,10 +10,12 @@ export const svg = (tag, attrs = {}, ...kids) => { const e = document.createElem
 const paint = light => c => light ? PALETTE[c] : [`var(--${c}-line)`, `var(--${c}-fill)`];
 export const setColors = () => { for (const [c, [a, b, d, e]] of Object.entries(PALETTE)) { document.documentElement.style.setProperty(`--${c}-line`, `light-dark(${a},${d})`); document.documentElement.style.setProperty(`--${c}-fill`, `light-dark(${b},${e})`) } };
 
+const lineOf = o => o.line ?? (o.dashed ? 'dashed' : 'solid');
 export function outline(n, light) {
-  const [line, fill] = paint(light)(n.color), { w, h } = n, style = { fill, stroke: line, 'stroke-width': 2, 'stroke-linejoin': 'round' };
+  const [line, fill] = paint(light)(n.color), { w, h } = n, style = { fill, stroke: line, 'stroke-width': 2, 'stroke-linejoin': 'round' }, ls = lineOf(n);
   if (n.kind === 'group') style['fill-opacity'] = .55;
-  if (n.dashed) style['stroke-dasharray'] = '7 5';
+  if (ls === 'dashed') style['stroke-dasharray'] = '7 5';
+  else if (ls === 'dotted') { style['stroke-dasharray'] = '2 5'; style['stroke-linecap'] = 'round' }
   if (n.kind === 'decision') return svg('path', { d: `M${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}L0 ${h / 2}z`, ...style });
   return svg('rect', { width: w, height: h, rx: n.kind === 'terminal' ? Math.min(w, h) / 2 : 10, ...style });
 }
@@ -51,8 +53,9 @@ function head([px, py], [x, y], fill) { // an arrowhead at x,y pointing away fro
 // A line as drawn: its path, arrowheads and label. Null when its two boxes touch.
 export function wire(l, a, b, others, light) {
   const p = route(a, b, l.path, others); if (!p) return null;
-  const [line] = paint(light)(l.color), d = 'M' + p.map(q => q.join(' ')).join('L'), g = svg('g');
-  g.append(svg('path', { d, fill: 'none', stroke: line, 'stroke-width': 2.5, 'stroke-linejoin': 'round', ...(l.dashed && { 'stroke-dasharray': '7 6' }) }));
+  const [line] = paint(light)(l.color), d = 'M' + p.map(q => q.join(' ')).join('L'), g = svg('g'), ls = lineOf(l);
+  const dash = ls === 'dashed' ? { 'stroke-dasharray': '7 6' } : ls === 'dotted' ? { 'stroke-dasharray': '2 6', 'stroke-linecap': 'round' } : {};
+  g.append(svg('path', { d, fill: 'none', stroke: line, 'stroke-width': 2.5, 'stroke-linejoin': 'round', ...dash }));
   if (l.arrow !== 'none') g.append(head(p.at(-2), p.at(-1), line));
   if (l.arrow === 'both') g.append(head(p[1], p[0], line));
   if (l.label) {

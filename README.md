@@ -6,7 +6,7 @@ A simple flow chart editor that runs in one container, or as an app on your comp
 
 ## Features
 
-- **Flow chart shapes:** steps, decisions, start and end points, and groups, with six colors and solid or dashed lines.
+- **Flow chart shapes:** steps, decisions, start and end points, and groups, with six colors and solid, dashed or dotted lines.
 - **Select several boxes:** move, color, duplicate or delete them together.
 - **Copy and paste:** within a chart, or into another tab.
 - **Tabs:** keep several charts open, each with its own undo history.
