@@ -237,3 +237,59 @@ test('first Start/End box is named Start and subsequent ones are named End', asy
   await page.click('[data-add=terminal]');
   assert.equal(await page.inputValue('#f-label'), 'Start');
 });
+
+test('group selected boxes with button or Ctrl+G', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k), bg = () => page.mouse.click(40, 500);
+  const box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  await page.click('#example'); await boxes(page).first().waitFor();
+  const initialCount = await boxes(page).count();
+  // Select Idea + Write a draft and group via Ctrl+G
+  await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Shift'] });
+  const a0 = await box('Idea').boundingBox(), b0 = await box('Write a draft').boundingBox();
+  await key('Control+g');
+  assert.equal(await boxes(page).count(), initialCount + 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  await name(page, 'Start phase');
+  const gEl = page.locator('.node.group', { hasText: 'Start phase' }), gb = await gEl.boundingBox();
+  assert.ok(gb.x < a0.x && gb.y < a0.y - 20 && gb.x + gb.width > b0.x + b0.width && gb.y + gb.height > b0.y + b0.height);
+  // Dragging the new group moves both children with it
+  const gx = gb.x + 12, gy = gb.y + 12;
+  await page.mouse.move(gx, gy); await page.mouse.down(); await page.mouse.move(gx + 120, gy, { steps: 5 }); await page.mouse.up();
+  const a1 = await box('Idea').boundingBox(), b1 = await box('Write a draft').boundingBox();
+  assert.ok(a1.x > a0.x + 60 && b1.x > b0.x + 60);
+  // Undo drag, undo rename, undo grouping (group + parent links in one undo step)
+  await page.click('#undo'); await page.click('#undo'); await page.click('#undo');
+  assert.equal(await boxes(page).count(), initialCount);
+  // Clicking the Group button with boxes selected also wraps them
+  await bg(); await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Shift'] });
+  await page.click('[data-add=group]');
+  assert.equal(await boxes(page).count(), initialCount + 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  await page.click('#undo');
+  // Clicking Group with nothing selected drops a standalone group; Ctrl+G drops one at the pointer
+  await bg(); await page.click('[data-add=group]');
+  assert.equal(await boxes(page).count(), initialCount + 1);
+  await page.click('#undo');
+  await bg(); await page.mouse.move(700, 400); await key('Control+g');
+  assert.equal(await boxes(page).count(), initialCount + 1);
+  const dropped = await page.locator('.node.group.sel').boundingBox();
+  assert.ok(Math.abs(dropped.x + dropped.width / 2 - 700) <= 24 && Math.abs(dropped.y + dropped.height / 2 - 400) <= 24);
+  // Ctrl+G on a single already-selected group does not wrap it in another group (even while #f-label is focused)
+  await key('Control+g');
+  assert.equal(await boxes(page).count(), initialCount + 1);
+  await page.click('#undo');
+  const existingGroup = page.locator('.node.group').first();
+  await existingGroup.click({ position: { x: 10, y: 10 } });
+  await key('Control+g');
+  assert.equal(await boxes(page).count(), initialCount);
+  // Ctrl+Shift+G ungroups it, keeping its children intact and selected, and undo brings the group back
+  await key('Control+Shift+g');
+  assert.equal(await boxes(page).count(), initialCount - 1);
+  assert.equal(await page.locator('.node.sel').count(), 2);
+  await key('Control+z');
+  assert.equal(await boxes(page).count(), initialCount);
+  // Ungroup button in panel also works
+  await existingGroup.click({ position: { x: 10, y: 10 } });
+  await page.click('#panel >> text=Ungroup');
+  assert.equal(await boxes(page).count(), initialCount - 1);
+});
