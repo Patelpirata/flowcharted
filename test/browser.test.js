@@ -108,7 +108,7 @@ test('select several boxes, copy, cut and paste', async t => {
   const a = await spots(); await drag(page, box('Idea'), -150, 0); const b = await spots(), moved = b.map((p, i) => [p[1] - a[i][1], p[2] - a[i][2]]).filter(d => d[0] || d[1]);
   assert.equal(moved.length, 2); assert.deepEqual(moved[0], moved[1]); assert.ok(moved[0][0] < 0); assert.equal(await chosen.count(), 2);
   await page.click('#undo'); assert.deepEqual(await spots(), a);
-  await page.click('[data-color=red]'); await page.click('#f-dashed'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
+  await page.click('[data-color=red]'); await page.click('#f-line'); await page.click('#f-line-menu [data-value=dashed]'); assert.equal(await page.getAttribute('[data-color=red]', 'aria-pressed'), 'true'); await page.click('#undo'); await page.click('#undo');
   await box('Idea').click({ modifiers: ['Shift'] }); assert.equal(await chosen.count(), 1); assert.ok(await page.isVisible('#f-label')); await bg(); assert.equal(await chosen.count(), 0);
   // An area takes only the boxes wholly inside it, also when it starts on a group
   const i = await box('Idea').boundingBox(), w = await box('Write a draft').boundingBox(); await page.keyboard.down('Shift'); await page.mouse.move(Math.min(i.x, w.x) - 12, i.y - 12); await page.mouse.down(); await page.mouse.move(Math.max(i.x + i.width, w.x + w.width) + 12, w.y + w.height + 8, { steps: 4 }); assert.ok(await page.isVisible('#area')); await page.mouse.up(); await page.keyboard.up('Shift');
@@ -190,14 +190,15 @@ test('keyboard shortcuts for help and shapes', async t => {
   assert.equal(await page.locator('.node.step').count(), 1);
   assert.equal(await page.locator('.node.decision').count(), 1);
   assert.equal(await page.locator('.node.terminal').count(), 1);
-  // C cycles colors left-to-right, D toggles solid/dashed, and Ctrl+D duplicates
+  // C cycles colors left-to-right, D cycles line styles (solid -> dashed -> dotted), and Ctrl+D duplicates
   await bg(); await boxes(page).nth(0).click();
   for (const c of ['blue', 'green', 'orange', 'red', 'purple', 'gray']) {
     await key('c'); assert.equal(await page.getAttribute(`[data-color=${c}]`, 'aria-pressed'), 'true');
   }
-  assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'false');
-  await key('d'); assert.equal(await page.getAttribute('#f-dashed', 'aria-pressed'), 'true');
-  await key('d'); assert.equal(await page.getAttribute('#f-solid', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'solid');
+  for (const ls of ['dashed', 'dotted', 'solid']) {
+    await key('d'); assert.equal(await page.getAttribute('#f-line', 'data-value'), ls);
+  }
   const beforeDup = await boxes(page).count();
   await key('Control+d');
   assert.equal(await boxes(page).count(), beforeDup + 1);
@@ -236,4 +237,27 @@ test('first Start/End box is named Start and subsequent ones are named End', asy
   await page.click('#panel >> text=Delete');
   await page.click('[data-add=terminal]');
   assert.equal(await page.inputValue('#f-label'), 'Start');
+});
+
+test('line style dropdown for single and mixed selections', async t => {
+  const page = await visit(t), box = text => page.locator('.node:not(.group)', { hasText: text }).first();
+  const pickLine = async v => { await page.click('#f-line'); await page.click(`#f-line-menu [data-value=${v}]`) };
+  await page.click('#example'); await boxes(page).first().waitFor();
+  await box('Idea').click();
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'solid');
+  assert.equal(await page.locator('#f-line svg line').count(), 1);
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-dasharray'), '2 5');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-linecap'), 'round');
+  await pickLine('dashed'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dashed');
+  assert.equal(await box('Idea').locator('svg rect').getAttribute('stroke-dasharray'), '7 5');
+  // Selecting a dashed box and a solid box shows Mixed (''), and choosing Dotted updates both
+  await box('Write a draft').click({ modifiers: ['Shift'] });
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), '');
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  await page.click('#undo'); assert.equal(await page.getAttribute('#f-line', 'data-value'), '');
+  // Works on connecting lines too
+  await lines(page).first().click({ force: true });
+  await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
+  assert.equal(await page.locator('#wires g').first().locator('path').nth(1).getAttribute('stroke-dasharray'), '2 6');
 });

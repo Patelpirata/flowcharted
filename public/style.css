@@ -64,7 +64,15 @@ main{user-select:none;flex:1;position:relative;overflow:hidden;min-height:0}
 .shapes svg{width:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #panel{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 #panel label{display:grid;gap:4px;font-size:14px;font-weight:600}
-#panel input,#panel select{width:100%;min-height:44px;font-weight:400}
+#panel input,#panel select,.picker{width:100%;min-height:44px;font-weight:400}
+.picker{display:flex;align-items:center;gap:10px;text-align:left}
+.picker svg,.picker-menu svg{width:64px;height:10px;flex:none;margin-left:auto}
+.picker::after{content:"▾";color:var(--soft);font-size:13px}
+.picker:not(:has(svg))::after{margin-left:auto}
+.picker-menu{margin:0;padding:4px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0002}
+.picker-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;border:0;background:none;font-weight:400;text-align:left}
+.picker-menu button:hover,.picker-menu button:focus-visible{background:var(--dot)}
+.picker-menu button[aria-selected=true]{font-weight:600;color:var(--blue)}
 .row{display:flex;gap:8px}.row button{flex:1}
 .swatches{display:flex;gap:4px}
 .swatches button{flex:1;min-width:0;padding:0;border:3px solid;border-radius:50%;min-height:0;aspect-ratio:1}

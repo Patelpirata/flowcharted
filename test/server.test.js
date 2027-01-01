@@ -10,15 +10,15 @@ const using = async (t, dir) => { const app = await start(dir); t.after(() => ap
 
 test('a chart survives a restart', async t => {
   const one = await start(), { id } = (await one.call('POST', 'charts', { name: 'Plan' })).body;
-  await one.call('PATCH', 'charts/' + id, { changes: { 'nodes/a': box(), 'nodes/b': box({ y: 200 }), 'links/l': { a: 'a', b: 'b', label: 'Yes' } } });
+  await one.call('PATCH', 'charts/' + id, { changes: { 'nodes/a': box({ line: 'dotted' }), 'nodes/b': box({ y: 200, dashed: true }), 'links/l': { a: 'a', b: 'b', label: 'Yes', line: 'dotted' } } });
   await one.stop();
   const two = await using(t, one.dir), c = (await two.call('GET', 'charts/' + id)).body;
-  assert.equal(c.name, 'Plan'); assert.equal(c.nodes.b.y, 200); assert.equal(c.links.l.label, 'Yes'); assert.equal(c.links.l.arrow, 'end');
+  assert.equal(c.name, 'Plan'); assert.equal(c.nodes.a.line, 'dotted'); assert.equal(c.nodes.b.y, 200); assert.equal(c.nodes.b.line, 'dashed'); assert.equal(c.links.l.label, 'Yes'); assert.equal(c.links.l.arrow, 'end'); assert.equal(c.links.l.line, 'dotted');
 });
 
 test('a bad change saves nothing', async t => {
   const app = await using(t), { id } = (await app.call('POST', 'charts', {})).body;
-  for (const changes of [{ 'nodes/ok': box(), 'nodes/bad': box({ x: 'left' }) }, { 'nodes/a': box({ kind: 'blob' }) }, { '../x': box() }, { 'nodes/../../x': box() }, [], { 'links/l': { a: 1, b: 2 } }])
+  for (const changes of [{ 'nodes/ok': box(), 'nodes/bad': box({ x: 'left' }) }, { 'nodes/a': box({ kind: 'blob' }) }, { 'nodes/a': box({ line: 'wavy' }) }, { '../x': box() }, { 'nodes/../../x': box() }, [], { 'links/l': { a: 1, b: 2 } }])
     assert.equal((await app.call('PATCH', 'charts/' + id, { changes })).status, 400);
   assert.equal((await app.call('PATCH', 'charts/' + id, '{oops')).status, 400);
   assert.equal((await app.call('PATCH', 'charts/' + id, 'null')).status, 200);
