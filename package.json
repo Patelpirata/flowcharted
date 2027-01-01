@@ -1,7 +1,7 @@
 {
   "name": "flowcharted",
   "productName": "Flowcharted",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "A simple, self-hosted flow chart editor.",
   "homepage": "https://github.com/Patelpirata/flowcharted",
