@@ -57,6 +57,10 @@ Download the file for your computer from the [latest release](https://github.com
 
 The app does not update itself. To upgrade, download the new version and install it the same way. Your charts stay where they are.
 
+## How to use it
+
+The [how-to guide](public/guide.md) covers drawing, connecting, grouping, saving, exporting and every shortcut. The same guide is in the app: choose **Help**, or press `/`.
+
 ## Your charts
 
 With Docker, everything is in the `data` folder next to `docker-compose.yaml`, which is created on the first start:

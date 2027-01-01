@@ -101,37 +101,7 @@
 
 <dialog id="help" aria-labelledby="help-title">
   <div class="bar"><h1 id="help-title">Help</h1><button data-close>Close</button></div>
-  <h2>Shortcuts</h2>
-  <dl>
-    <dt>1, 2, 3</dt><dd>Add a step, decision or start/end at the pointer, or change the selected boxes</dd>
-    <dt>/</dt><dd>Open or close Help</dd>
-    <dt>Double-click a box or line</dt><dd>Edit its text</dd>
-    <dt>Enter</dt><dd>Edit the selected box or line</dd>
-    <dt>Ctrl and click</dt><dd>Select or deselect individual boxes</dd>
-    <dt>Shift and click</dt><dd>Select all boxes within the area between two boxes</dd>
-    <dt>Shift and drag</dt><dd>Select every box inside an area</dd>
-    <dt>Ctrl A</dt><dd>Select all boxes</dd>
-    <dt>Ctrl G, Ctrl Shift G</dt><dd>Group or ungroup the selected boxes</dd>
-    <dt>Ctrl C, Ctrl X, Ctrl V</dt><dd>Copy, cut and paste boxes, here or in another tab</dd>
-    <dt>Ctrl D</dt><dd>Duplicate the selected boxes</dd>
-    <dt>C</dt><dd>Cycle the color of the selected boxes or line</dd>
-    <dt>D</dt><dd>Cycle the line style of the selected boxes or line</dd>
-    <dt>Arrow keys</dt><dd>Move the selected boxes. Add Shift to move them further</dd>
-    <dt>Ctrl and arrow keys</dt><dd>Add a connected step in that direction</dd>
-    <dt>Delete</dt><dd>Remove what is selected</dd>
-    <dt>Escape</dt><dd>Leave the side panel, or select nothing</dd>
-    <dt>Ctrl Z, Ctrl Y</dt><dd>Undo, redo</dd>
-    <dt>Ctrl S, Ctrl P</dt><dd>Save, print</dd>
-    <dt>Drag the background</dt><dd>Move around the chart</dd>
-    <dt>Ctrl and scroll, or pinch</dt><dd>Zoom</dd>
-  </dl>
-  <p>On a Mac, use Cmd in place of Ctrl.</p>
-  <h2>Import a CSV</h2>
-  <p>Each row becomes a box. The Parent column says which box it follows. Title or Department works in place of Detail, and Manager in place of Parent. If two rows share a name, add an ID column and use the IDs under Parent.</p>
-  <pre>Name,Detail,Parent
-Dana,Director,
-Sam,Manager,Dana
-Lee,Analyst,Sam</pre>
+  <div id="guide"></div>
   <h2>About</h2>
   <p>Flowcharted <span id="version"></span>. A simple flow chart editor that keeps your charts on your own machine. <a href="https://github.com/Patelpirata/flowcharted" target="_blank" rel="noreferrer">Get the code on GitHub</a>. Open source under the MIT License, with the <a href="figtree-LICENSE.txt" target="_blank">Figtree font</a>.</p>
 </dialog>

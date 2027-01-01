@@ -7,7 +7,7 @@ import { Store, Bad, readImport } from './charts.js';
 const PORT = process.env.PORT || 8090, store = new Store(process.env.DATA_DIR || '/data');
 const example = JSON.parse(fs.readFileSync(new URL('./example.json', import.meta.url), 'utf8'));
 const { version } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' };
 const PUBLIC = new URL('./public/', import.meta.url);
 // A NAS or computer can add its own folders and hidden files here, such as @eaDir or .DS_Store. Skip them.
 const files = fs.readdirSync(PUBLIC, { withFileTypes: true }).filter(f => f.isFile() && !f.name.startsWith('.') && TYPES[path.extname(f.name)]).map(f => f.name);

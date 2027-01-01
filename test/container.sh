@@ -15,6 +15,7 @@ has() { get $URL/api/charts | grep -q Survivor && ok "$1" || bad "$1"; }
 
 mkdir public/@eaDir; echo x > public/._app.js; chmod 600 public/app.js # what a NAS or a Mac can leave behind
 [ ! -e data ]; { build && dc up -d >/dev/null 2>&1; } || bad "build and start"; up; ok "first start, with no data folder yet"
+get $URL/guide.md | grep -q "^## Shortcuts" && ok "the image holds the guide" || bad "the image has no guide"
 dc exec -T flowcharted grep -q '^Uid:.1000' /proc/1/status && ok "the app does not run as root" || bad "the app runs as root"
 get -X POST -H 'Content-Type: application/json' -d '{"name":"Survivor"}' $URL/api/charts >/dev/null
 grep -q Survivor data/charts/*.json && ok "chart is a file in ./data/charts" || bad "chart is not in ./data/charts"

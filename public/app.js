@@ -1,6 +1,7 @@
 import { PALETTE, SIZE, setColors, svg, outline, wire, bounds, picture, toPNG, toPDF } from './shapes.js';
 import { decode, csvToChart } from './csv.js';
 import { arrange } from './layout.js';
+import { topics } from './guide.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), world = $('world'), box = $('nodes'), wires = $('wires'), panel = $('panel');
 const items = new Map(), els = new Map();                      // key: 'nodes/id' or 'links/id'
@@ -572,7 +573,14 @@ $('info').onclick = async () => {
 $('info-form').onsubmit = async e => { e.preventDefault(); meta.description = $('description').value; if (await settled()) $('info-box').close(); else { $('info-message').className = 'bad'; $('info-message').textContent = 'Not saved yet. Trying again…' } };
 $('settings-button').onclick = () => { flush(); $('set-snap').checked = settings.snap; $('set-theme').value = settings.theme; $('set-format').value = settings.format; $('settings').showModal() };
 $('settings').onchange = () => { settings.snap = $('set-snap').checked; settings.theme = $('set-theme').value; settings.format = $('set-format').value; theme(); try { localStorage.setItem('settings', JSON.stringify(settings)) } catch { /* lasts until the page closes */ } };
-function openHelp() { flush(); $('help').showModal(); call('GET', 'version').then(v => { $('version').textContent = v.version }, () => {}) }
+// Loaded with the page, so Help still opens if the server goes away. If that failed, opening Help tries again.
+async function loadGuide() {
+  if ($('guide').childElementCount) return;
+  try { const r = await fetch('guide.md'); if (!r.ok) throw 0; $('guide').replaceChildren(...topics(await r.text())) }
+  catch { $('guide').textContent = 'The guide could not be loaded. Close Help and open it again.' }
+}
+loadGuide();
+function openHelp() { flush(); loadGuide(); $('help').showModal(); call('GET', 'version').then(v => { $('version').textContent = v.version }, () => {}) }
 $('help-button').onclick = openHelp;
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 
