@@ -237,3 +237,52 @@ test('first Start/End box is named Start and subsequent ones are named End', asy
   await page.click('[data-add=terminal]');
   assert.equal(await page.inputValue('#f-label'), 'Start');
 });
+
+test('branch connected steps with Ctrl+Arrow and Enter', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k);
+  await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  // Start from a terminal box, name it and press Enter to return to canvas
+  await page.click('[data-add=terminal]'); await name(page, 'Begin');
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  // Ctrl+ArrowDown creates a connected Step below without auto-focusing #f-label
+  await key('Control+ArrowDown');
+  assert.equal(await page.locator('.node.step').count(), 1);
+  assert.equal(await lines(page).count(), 1);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  const startBox = await page.locator('.node.terminal').boundingBox(), step1 = await page.locator('.node.step').first().boundingBox();
+  assert.ok(step1.y > startBox.y + startBox.height + 40);
+  // Press Enter to edit its text, type, press Enter to commit and return to canvas
+  await key('Enter'); assert.equal(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  await page.keyboard.type('First step'); await key('Enter');
+  assert.equal(await page.locator('.node.step', { hasText: 'First step' }).count(), 1);
+  assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'f-label');
+  // Chain right with Ctrl+ArrowRight, then morph to Decision with 2 and back to Step with 1
+  await key('Control+ArrowRight');
+  assert.equal(await page.locator('.node.step').count(), 2);
+  assert.equal(await lines(page).count(), 2);
+  await key('2'); assert.equal(await page.locator('.node.decision').count(), 1);
+  await key('1'); assert.equal(await page.locator('.node.step').count(), 2);
+  const step2 = await page.locator('.node.step').nth(1).boundingBox();
+  assert.ok(step2.x > step1.x + step1.width + 40);
+  // Click back on Begin and branch down again: nudges beside First step, and Enter edits the new box
+  await page.locator('.node.terminal').click(); await key('Control+ArrowDown');
+  assert.equal(await page.locator('.node.step').count(), 3);
+  assert.equal(await lines(page).count(), 3);
+  await key('Enter'); await page.keyboard.type('Alt step'); await key('Enter');
+  assert.equal(await page.locator('.node.step', { hasText: 'Alt step' }).count(), 1);
+  const altBox = await page.locator('.node.step', { hasText: 'Alt step' }).boundingBox();
+  assert.ok(altBox.x > step1.x + step1.width);
+  // Undo rename, then single undo removes both box and connecting line
+  await key('Control+z'); await key('Control+z');
+  assert.equal(await page.locator('.node.step').count(), 2);
+  assert.equal(await lines(page).count(), 2);
+  // Branching from a decision also creates a step; branching from a group does nothing
+  await page.click('[data-add=decision]'); await name(page, 'Check?');
+  await key('Control+ArrowLeft');
+  assert.equal(await page.locator('.node.step').count(), 3);
+  assert.equal(await lines(page).count(), 3);
+  await page.click('[data-add=group]'); await key('Enter');
+  const countBefore = await boxes(page).count();
+  await key('Control+ArrowDown');
+  assert.equal(await boxes(page).count(), countBefore);
+});

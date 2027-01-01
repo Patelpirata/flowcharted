@@ -107,6 +107,13 @@ function fit() {
   view = { k, x: (W - b.w * k) / 2 - b.x * k, y: Math.max(20, (H - b.h * k) / 2) - b.y * k }; place();
 }
 function zoom(f, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) { const k = Math.min(3, Math.max(.2, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; place() }
+function reveal(n) {
+  const pad = 40, W = clear(), H = stage.clientHeight - (innerWidth > 640 ? 0 : 130);
+  const l = n.x * view.k + view.x, r = (n.x + n.w) * view.k + view.x, t = n.y * view.k + view.y, b = (n.y + n.h) * view.k + view.y;
+  if (l < pad) view.x += pad - l; else if (r > W - pad) view.x -= r - (W - pad);
+  if (t < pad) view.y += pad - t; else if (b > H - pad) view.y -= b - (H - pad);
+  place();
+}
 
 /* ---- side panel ---- */
 const KIND = [['step', 'Step'], ['decision', 'Decision'], ['terminal', 'Start/End'], ['group', 'Group']];
@@ -193,6 +200,21 @@ function cycleColor() {
   if (!keys.length) return;
   const order = Object.keys(PALETTE), next = order[(order.indexOf(items.get(keys[0]).color) + 1) % order.length];
   commit(keys.map(k => [k, { ...items.get(k), color: next }]));
+}
+function branch(dx, dy) {
+  flush(); const fromId = sel?.startsWith('nodes/') && !picked.size ? sel.slice(6) : null, from = fromId && node(fromId);
+  if (!from || from.kind === 'group') return;
+  const kind = 'step', [w, h] = SIZE[kind], gap = GRID * 3;
+  let x = snap(dx > 0 ? from.x + from.w + gap : dx < 0 ? from.x - gap - w : from.x + (from.w - w) / 2, w);
+  let y = snap(dy > 0 ? from.y + from.h + gap : dy < 0 ? from.y - gap - h : from.y + (from.h - h) / 2, h);
+  const hits = () => all('nodes').some(([, o]) => o.kind !== 'group' && x < o.x + o.w + 8 && o.x < x + w + 8 && y < o.y + o.h + 8 && o.y < y + h + 8);
+  const [nx, ny] = dx ? [0, h + GRID] : [w + GRID, 0];
+  while (hits()) { x = snap(x + nx, w); y = snap(y + ny, h) }
+  const n = { kind, label: 'New step', sub: '', color: 'gray', dashed: false, parent: '', x, y, w, h };
+  n.parent = home(null, n);
+  const id = uid(), linkId = uid();
+  commit([['nodes/' + id, n], ['links/' + linkId, { a: fromId, b: id, label: '', color: 'gray', dashed: false, arrow: 'end', path: 'auto' }]]);
+  select('nodes/' + id); els.get(id)?.focus({ preventScroll: true }); reveal(n);
 }
 function tidy() {
   flush(); if (!all('nodes').length) return; const { boxes, paths } = arrange(new Map(all('nodes')), new Map(all('links')));
@@ -320,6 +342,8 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { endLink(); select(null); return }
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
   if (mod && key === 'a') { e.preventDefault(); selectBoxes(all('nodes').map(x => x[0])); return }
+  const dir = mod && !e.shiftKey && !e.altKey && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (dir) { e.preventDefault(); branch(...dir); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); toggleDashed(); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'c' && (sel || picked.size)) { e.preventDefault(); cycleColor(); return }
   const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
@@ -327,12 +351,16 @@ addEventListener('keydown', e => {
   const el = e.target.closest?.('.node');
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (linking) finishLink(el.dataset.id); else if (e.shiftKey) toggle(el.dataset.id); else if (sel === 'nodes/' + el.dataset.id) edit(); else select('nodes/' + el.dataset.id); return }
   if (!sel && !picked.size || e.target.closest?.('button')) return;
+  if (e.key === 'Enter' && sel && !picked.size) { e.preventDefault(); edit(); return }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return }
   const s = (settings.snap ? GRID : 8) * (e.shiftKey ? 5 : 1), m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
   if (m && selected().length) { e.preventDefault(); const before = spots(whole(selected())); shift(before, ...m); land(before) }
 });
 panel.addEventListener('submit', e => { e.preventDefault(); flush() });
-panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() } });
+panel.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endLink(); document.activeElement?.blur() }
+  else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); flush() }
+});
 addEventListener('keydown', e => { const key = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase(), act = { s: saveNow, p: print }[key]; if (act) { e.preventDefault(); if (!document.querySelector('dialog[open]')) act() } });
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => add(b.dataset.add);
 $('tidy').onclick = tidy; $('undo').onclick = undo; $('redo').onclick = redo; $('in').onclick = () => zoom(1.25); $('out').onclick = () => zoom(.8); $('fit').onclick = fit;
