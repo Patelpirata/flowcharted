@@ -2,13 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { _electron } from 'playwright';
 import { folder } from './start.js';
 
 const args = [...(process.env.APP ? [] : ['.']), ...(process.env.APP_ARGS?.split(' ') ?? [])];
-async function launch(t, dir) {
-  const app = await _electron.launch({ executablePath: process.env.APP, args: [...args, '--user-data-dir=' + dir], timeout: 120000 }), outside = [], errors = [];
+async function launch(t, dir, ...more) {
+  const app = await _electron.launch({ executablePath: process.env.APP, args: [...args, '--user-data-dir=' + dir, ...more], timeout: 120000 }), outside = [], errors = [];
   t.after(() => app.close().catch(() => {})); const page = await app.firstWindow();
   page.on('request', r => { if (!/^(flowcharted|blob|data):/.test(r.url())) outside.push(r.url()) }); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) });
   await page.locator('#start[open]').waitFor(); return { app, page, check: () => { assert.deepEqual(outside, [], 'no outside connections'); assert.deepEqual(errors, [], 'no page errors') } };
@@ -36,4 +37,14 @@ test('draw, export, close and open again', { timeout: 240000 }, async t => {
   assert.equal(await again.page.locator('#saved .open b').innerText(), 'Typed just before closing'); assert.equal(await again.page.evaluate(() => document.documentElement.dataset.theme), 'dark'); again.check();
   // Last, because Playwright keeps waiting for a page that was refused.
   await again.page.evaluate(() => { location.href = 'https://example.com/' }); assert.match(await again.app.evaluate(({ BrowserWindow }) => new Promise(ok => setTimeout(() => ok(BrowserWindow.getAllWindows()[0].webContents.getURL()), 500))), /^flowcharted:/);
+});
+
+// Electron can connect by itself, which the page never sees. So send everything through a proxy that only takes notes.
+test('no outside connections at startup', { timeout: 180000 }, async t => {
+  const asked = [], proxy = http.createServer((req, res) => { asked.push(req.url); res.writeHead(502).end() });
+  proxy.on('connect', (req, socket) => { asked.push(req.url); socket.on('error', () => {}); socket.end('HTTP/1.1 502 Refused\r\n\r\n') });
+  await new Promise(ok => proxy.listen(0, '127.0.0.1', ok)); t.after(() => proxy.close());
+  const { page, check } = await launch(t, folder(), `--proxy-server=http://127.0.0.1:${proxy.address().port}`);
+  await page.click('#blank'); await page.click('[data-add=step]'); await page.fill('#f-label', 'Mispeled'); // typing wakes the spelling checker, if there is one
+  await new Promise(ok => setTimeout(ok, 8000)); check(); assert.deepEqual(asked, [], 'no outside connections');
 });
