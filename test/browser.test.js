@@ -391,3 +391,22 @@ test('line style dropdown for single and mixed selections', async t => {
   await pickLine('dotted'); assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dotted');
   assert.equal(await page.locator('#wires g').first().locator('path').nth(1).getAttribute('stroke-dasharray'), '2 6');
 });
+
+test('grouping, branching, ranges and the Line menu in less usual cases', async t => {
+  const page = await visit(t), key = k => page.keyboard.press(k), box = text => page.locator('.node:not(.group)', { hasText: text }).first(), chosen = page.locator('.node.sel');
+  await page.click('#example'); await boxes(page).first().waitFor();
+  // A group made from everything inside another group stays inside it, so the outer one still moves them all
+  for (const label of ['Outer', 'Inner']) { await box('Idea').click(); await box('Write a draft').click({ modifiers: ['Control'] }); await key('Control+g'); await name(page, label) }
+  const before = await box('Idea').boundingBox(); await key('Control+Shift+g'); await page.locator('.node.group', { hasText: 'Outer' }).click({ position: { x: 10, y: 10 } });
+  await key('Shift+ArrowLeft'); assert.ok((await box('Idea').boundingBox()).x < before.x);
+  // Holding Ctrl and an arrow adds one step, not a row of them
+  const n = await boxes(page).count(); await box('Done').click(); await page.keyboard.down('Control'); for (let i = 0; i < 4; i++) await page.keyboard.down('ArrowDown'); await page.keyboard.up('ArrowDown'); await page.keyboard.up('Control');
+  assert.equal(await boxes(page).count(), n + 1);
+  // After a copy, Shift and click measures from the copy
+  await box('Publish').click(); await key('Control+d'); await key('Escape'); for (let i = 0; i < 3; i++) await key('Shift+ArrowRight');
+  const copy = await chosen.getAttribute('data-id'); await box('Done').click({ modifiers: ['Shift'] });
+  assert.ok((await chosen.evaluateAll(l => l.map(e => e.dataset.id))).includes(copy));
+  // The Line menu works from the keyboard as soon as it opens
+  await key('Escape'); await page.click('#fit'); await box('Idea').click(); await page.focus('#f-line'); await key('Enter'); await key('ArrowDown'); await key('Enter');
+  assert.equal(await page.getAttribute('#f-line', 'data-value'), 'dashed');
+});

@@ -146,7 +146,7 @@ function fillPanel() {
   lb.onclick = () => {
     const r = lb.getBoundingClientRect();
     Object.assign(lm.style, { left: r.left + 'px', top: r.bottom + 4 + 'px', width: r.width + 'px' });
-    lm.togglePopover();
+    lm.togglePopover(); lm.querySelector('[aria-selected=true], button')?.focus();
   };
   lm.addEventListener('toggle', e => lb.setAttribute('aria-expanded', e.newState === 'open'));
   lm.addEventListener('keydown', e => {
@@ -193,7 +193,7 @@ const toggle = id => {
   selectBoxes(next);
 };
 function selectRange(id, additive) {
-  const startId = anchor && node(anchor) ? anchor : selected()[0];
+  const startId = selected().includes(anchor) ? anchor : selected()[0];
   const from = startId && node(startId), to = node(id);
   if (!to) return;
   if (!from) { select('nodes/' + id); return }
@@ -240,8 +240,8 @@ function groupSelected(pos) {
   const w = Math.max(160, right - x), h = Math.max(96, bottom - y);
   const g = { kind: 'group', label: 'New group', sub: '', color: 'gray', dashed: false, parent: '', x, y, w, h };
   const groups = all('nodes').filter(([i, n]) => n.kind === 'group' && !idSet.has(i));
-  g.parent = home(null, g, groups);
-  const id = uid(), roots = allIds.filter(i => !idSet.has(node(i).parent));
+  const id = uid(), roots = allIds.filter(i => !idSet.has(node(i).parent)), shared = node(roots[0]).parent;
+  g.parent = roots.every(i => node(i).parent === shared) ? shared : home(null, g, groups);
   commit([['nodes/' + id, g], ...roots.map(i => ['nodes/' + i, { ...node(i), parent: id }])]);
   select('nodes/' + id); edit();
 }
@@ -418,7 +418,7 @@ addEventListener('keydown', e => {
   if (mod && (key === 'z' || key === 'y')) { e.preventDefault(); key === 'y' || e.shiftKey ? redo() : undo(); return }
   if (mod && key === 'a') { e.preventDefault(); selectBoxes(all('nodes').map(x => x[0])); return }
   const dir = mod && !e.shiftKey && !e.altKey && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (dir) { e.preventDefault(); branch(...dir); return }
+  if (dir) { e.preventDefault(); if (!e.repeat) branch(...dir); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'd' && (sel || picked.size)) { e.preventDefault(); cycleLine(); return }
   if (!mod && !e.altKey && !e.shiftKey && key === 'c' && (sel || picked.size)) { e.preventDefault(); cycleColor(); return }
   const shape = !mod && !e.altKey && !e.shiftKey && { 1: 'step', 2: 'decision', 3: 'terminal' }[e.key];
