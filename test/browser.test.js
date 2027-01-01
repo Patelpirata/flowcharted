@@ -221,6 +221,25 @@ test('keyboard shortcuts for help and shapes', async t => {
   assert.equal(await page.innerText('#hint'), '');
 });
 
+test('Help shows the whole how-to guide', async t => {
+  const page = await visit(t), guide = fs.readFileSync(new URL('../public/guide.md', import.meta.url), 'utf8'), topic = text => page.locator('#guide details', { hasText: text });
+  await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' }); await page.click('#help-button'); await page.locator('#guide details').first().waitFor();
+  assert.deepEqual(await page.locator('#guide summary').allTextContents(), [...guide.matchAll(/^## (.+)$/gm)].map(m => m[1]));
+  assert.ok(await page.isVisible('#guide td >> text=Ctrl G, Ctrl Shift G')); // the shortcuts show at once
+  const first = topic('Make your first chart'); assert.equal(await first.locator('li').first().isVisible(), false); await first.locator('summary').click(); assert.ok(await first.locator('li').first().isVisible());
+  assert.match(await page.locator('#guide pre').textContent(), /^Name,Detail,Parent\n[\s\S]*Lee,Analyst,Sam$/);
+  // Every word of the guide is there, and no Markdown marks are left over
+  const plain = s => s.replace(/\s+/g, ''), source = guide.slice(guide.indexOf('## ')).replace(/^(## |- |\d+\. |```$|\| --- .*$)/gm, '').replace(/\*\*|`|\|/g, '');
+  assert.equal(plain(await page.locator('#guide').textContent()), plain(source));
+});
+
+test('Help opens without the server, and tries again for a guide that did not load', async t => {
+  const page = await browser.newPage(); t.after(() => page.close()); await page.route('**/guide.md', r => r.abort()); await page.goto(app.url); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
+  await page.click('#help-button'); await page.locator('#guide', { hasText: 'could not be loaded' }).waitFor(); await page.click('#help [data-close]');
+  await page.unroute('**/guide.md'); await page.click('#help-button'); await page.locator('#guide summary').first().waitFor(); await page.click('#help [data-close]');
+  await page.route('**/*', r => r.abort()); await page.click('#help-button'); assert.ok(await page.isVisible('#guide td >> text=Undo, redo'));
+});
+
 test('first Start/End box is named Start and subsequent ones are named End', async t => {
   const page = await visit(t); await page.click('#blank'); await page.locator('#start').waitFor({ state: 'hidden' });
   await page.click('[data-add=terminal]');

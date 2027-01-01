@@ -115,6 +115,9 @@ dialog li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;b
 dialog li .open{flex:1 1 200px;text-align:left;border-color:transparent;padding-left:4px}
 dialog li small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
 dialog li b{overflow-wrap:anywhere}
+#guide details{margin:0;border-bottom:1px solid var(--line)}#guide summary{padding:10px 0}#guide details>:last-child:not(summary){margin-bottom:16px}
+#guide ul,#guide ol{list-style:revert;margin:8px 0 0;padding-left:24px}#guide li{display:list-item;padding:3px 0;border:0}
+#guide table{border-collapse:collapse;margin-top:8px;font-size:15px}#guide th{text-align:left;color:var(--soft)}#guide th,#guide td{padding:3px 20px 3px 0;vertical-align:top}#guide td:first-child{font-weight:600}
 details{margin-top:16px}summary{cursor:pointer;font-weight:600;min-height:32px}
 @media(max-width:640px){#top,#tabbar{padding-left:8px;padding-right:8px}.tab button,#name{max-width:140px}#menu{left:8px}#tools{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:55%;padding:8px}#brand>span{display:none}#top{grid-template-columns:auto auto 1fr}#menus button{flex:none}#tidy{grid-column:auto}.formats{grid-template-columns:1fr}.shapes{grid-template-columns:repeat(4,1fr);gap:4px}.shapes button{flex-direction:column;gap:2px;font-size:12px;padding:4px 0}#zoom{top:12px;bottom:auto;left:8px}.choices{grid-template-columns:1fr}}
 @page{margin:12mm}@page wide{size:landscape}

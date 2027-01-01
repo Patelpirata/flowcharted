@@ -12,6 +12,8 @@ Before you start, read [CLAUDE.md](CLAUDE.md). It lists the project's tenets, wh
 | `charts.js` | Checks charts and reads and writes their files |
 | `public/index.html`, `public/style.css` | The page |
 | `public/app.js` | Editing, saving, opening and importing |
+| `public/guide.md` | The how-to guide, shown in the Help box and linked from the README |
+| `public/guide.js` | Turns the guide into the Help box |
 | `public/csv.js` | Turns a CSV file into a chart |
 | `public/layout.js` | Arranges charts, for Tidy up and CSV import |
 | `public/shapes.js` | How boxes and lines look, and picture export |

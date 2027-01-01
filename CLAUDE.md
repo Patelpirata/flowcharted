@@ -46,5 +46,5 @@ Before you build any of these, or anything else large, open an issue to talk it 
 - Does one thing, and says what it does for the person using the app.
 - Adds no package to the app itself.
 - Comes with a test for new behavior or a fixed bug, and passes the tests in CONTRIBUTING.md that cover what it touches. GitHub runs all of them.
-- Updates the Help box when a shortcut changes, and the README when a feature does.
+- Updates `public/guide.md`, which the Help box shows, when a shortcut or a way of working changes, and the README when a feature does.
 - Includes a screenshot if it changes how the app looks.

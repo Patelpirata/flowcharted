@@ -28,6 +28,7 @@ test('draw, export, close and open again', { timeout: 240000 }, async t => {
   const { defaultPath, filters, state } = await offered; assert.equal(state, 'completed'); assert.match(defaultPath, /\.pdf$/); assert.deepEqual(filters[0].extensions, ['pdf']);
   assert.match(fs.readFileSync(exported, 'latin1'), /^%PDF-1\.4\n[\s\S]*%%EOF\n$/);
 
+  await page.click('#help-button'); await page.locator('#guide summary', { hasText: 'Make your first chart' }).waitFor(); await page.click('#help [data-close]');
   await page.click('#settings-button'); await page.selectOption('#set-theme', 'dark'); await page.click('#settings [data-close]');
   await page.fill('#name', 'Typed just before closing'); check();
   const closed = app.waitForEvent('close'); await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].close() }).catch(() => {}); await closed;
