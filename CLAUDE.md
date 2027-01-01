@@ -32,7 +32,7 @@ Before you build any of these, or anything else large, open an issue to talk it 
 
 ## When you change the code
 
-- **Outside connections:** load no fonts, scripts or pictures from elsewhere. The page's security policy in `server.js` blocks them, and the browser and desktop tests fail if the page asks for one. Those tests cannot see connections that Electron makes by itself, so check its defaults when you change `desktop/main.js`.
+- **Outside connections:** load no fonts, scripts or pictures from elsewhere. The page's security policy in `server.js` blocks them, and the browser and desktop tests fail if the page asks for one. Electron can also connect by itself, so the desktop test checks for that at startup on each system.
 - **Saved charts:** `charts.js` checks everything that is saved or imported, and drops any field it does not know. Add a new field there as well as in the page, with a default so that older charts still open. Raise `VERSION` only if an older app would misread the new files, and keep reading the old ones.
 - **Writing files:** go through `Store` in `charts.js`. It swaps in a finished file, so a crash cannot leave half a chart. Importing, restoring and exporting never overwrite a file.
 - **Edits to a chart:** go through `commit` in `public/app.js`, which also handles Undo and saving.
